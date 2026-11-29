@@ -47,6 +47,9 @@
     <button class="people-btn" id="people-open" aria-label="Filter by travel partner">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13Zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5Z"/></svg>
     </button>
+    <button class="people-btn zoom-out-btn" id="zoom-out" aria-label="Zoom out to the whole world" hidden>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 20.5 20.5M7.5 10.5h6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </button>
     <p class="map-hint" id="map-hint">Or tap a country on the map</p>
     <div class="filter-banner" id="filter-banner" hidden>
       <span id="filter-label"></span>
@@ -72,7 +75,7 @@
 
   <!-- Country sheet -->
   <div class="sheet-backdrop" id="country-backdrop" hidden></div>
-  <section class="sheet sheet-tall" id="country-sheet" role="dialog" aria-modal="true" aria-labelledby="country-name" hidden>
+  <section class="sheet sheet-tall peek-sheet" id="country-sheet" role="dialog" aria-modal="true" aria-labelledby="country-name" hidden>
     <div class="sheet-handle" aria-hidden="true"></div>
     <div class="country-head">
       <span class="flag" id="country-flag" aria-hidden="true"></span>
@@ -101,14 +104,17 @@
 
   <!-- City sheet -->
   <div class="sheet-backdrop" id="city-backdrop" hidden></div>
-  <section class="sheet sheet-tall" id="city-sheet" role="dialog" aria-modal="true" aria-labelledby="city-name" hidden>
+  <section class="sheet sheet-tall peek-sheet" id="city-sheet" role="dialog" aria-modal="true" aria-labelledby="city-name" hidden>
     <div class="sheet-handle" aria-hidden="true"></div>
     <div class="country-head">
       <span class="flag" id="city-flag" aria-hidden="true"></span>
-      <div>
+      <div class="country-title">
         <h2 id="city-name">City</h2>
         <p class="sub" id="city-sub"></p>
       </div>
+      <button class="sheet-expand" id="city-expand" aria-label="Show options" aria-expanded="false">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
     </div>
     <div class="visit-section">
       <h3>Visits</h3>

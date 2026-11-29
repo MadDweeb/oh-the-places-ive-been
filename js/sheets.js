@@ -13,6 +13,7 @@ const hooks = {}; // name -> { onClose, dismiss }
  * dismiss: what the Close button, the backdrop and the back button do (default: close the sheet).
  * back: what the back button does, if different from dismiss.
  * modal: false while the sheet leaves the map usable (default true).
+ * peek: true for a card that peeks (its backdrop folds it down instead of closing it).
  */
 export function configureSheet(name, opts) { hooks[name] = { ...hooks[name], ...opts }; }
 
@@ -35,13 +36,13 @@ export const closeOtherSheets = name => SHEETS.forEach(n => { if (n !== name) cl
 const dismiss = name => (hooks[name]?.dismiss ? hooks[name].dismiss() : closeSheet(name));
 
 SHEETS.forEach(n => {
-  $(n + '-backdrop').addEventListener('click', () => { if (n !== 'country') dismiss(n); });
+  $(n + '-backdrop').addEventListener('click', () => { if (!hooks[n]?.peek) dismiss(n); });
   $(n + '-close').addEventListener('click', () => dismiss(n));
   registerLayer({
     el: $(n + '-sheet'),
     isOpen: () => isSheetOpen(n),
     back: () => (hooks[n]?.back ? hooks[n].back() : dismiss(n)),
     modal: () => hooks[n]?.modal?.() ?? true,
-    z: n === 'country' ? 5 : 10,
+    z: n === 'country' || n === 'city' ? 5 : 10,
   });
 });

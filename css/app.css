@@ -180,16 +180,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .country-head { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
 .country-title { flex: 1; min-width: 0; }
 
-/* The country card slides between a small peek and fully open. */
-#country-sheet {
+/* Country and city cards slide between a small peek and fully open. */
+.peek-sheet {
   animation: none;
   transition: transform .28s cubic-bezier(.2, .8, .2, 1);
   will-change: transform;
 }
-#country-sheet.dragging { transition: none; }
-#country-sheet.peek { overflow: hidden; }
-#country-sheet .sheet-handle, #country-sheet .country-head { touch-action: none; cursor: grab; }
-#country-sheet .sheet-handle { width: 48px; height: 5px; }
+.peek-sheet.dragging { transition: none; }
+.peek-sheet.peek { overflow: hidden; }
+.peek-sheet .sheet-handle, .peek-sheet .country-head { touch-action: none; cursor: grab; }
+.peek-sheet .sheet-handle { width: 48px; height: 5px; }
 .sheet-expand {
   flex: none;
   display: grid; place-items: center;
@@ -629,6 +629,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   color: var(--muted);
   box-shadow: var(--shadow);
 }
+.zoom-out-btn { top: 68px; }
 .people-btn.active {
   color: #fff;
   background: linear-gradient(135deg in oklch, var(--grad-a), var(--grad-b));

@@ -5,7 +5,7 @@ import { store } from './store.js';
 import { cssVar } from './color.js';
 import { countryInfo } from './places.js';
 import { shapeFor } from './shapes.js';
-import { map, renderer } from './map.js';
+import { map, renderer, noteFeatureTap } from './map.js';
 import { countryColor, cityColor } from './palette.js';
 import { filter } from './filter.js';
 import { isHomeCity } from './home.js';
@@ -52,9 +52,9 @@ function homePinIcon() {
   const a = cssVar('--grad-a'), b = cssVar('--grad-b');
   return L.divIcon({
     className: 'home-pin',
-    iconSize: [36, 44],
-    iconAnchor: [18, 42],
-    html: `<svg width="36" height="44" viewBox="0 0 36 44" aria-hidden="true">
+    iconSize: [27, 33],
+    iconAnchor: [13.5, 31.5],
+    html: `<svg width="27" height="33" viewBox="0 0 36 44" aria-hidden="true">
       <defs><linearGradient id="home-grad" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>
       <path d="M18 43C18 43 3 27.5 3 17a15 15 0 1 1 30 0C33 27.5 18 43 18 43Z" fill="url(#home-grad)" stroke="#fff" stroke-width="2"/>
@@ -134,7 +134,7 @@ export function drawShapes() {
     L.geoJSON(shape.geometry, {
       renderer,
       style: { color, weight: 1, opacity: 1, fillColor: color, fillOpacity: 0.92 },
-    }).on('click', () => handlers.city(city.key)).addTo(cityLayer);
+    }).on('click', () => { noteFeatureTap(); handlers.city(city.key); }).addTo(cityLayer);
   }
   // Outlines share a canvas with the lines; keep the lines on top, as they were drawn.
   if (cityLayer.getLayers().length || had) lineLayer.eachLayer(l => l.bringToFront());
