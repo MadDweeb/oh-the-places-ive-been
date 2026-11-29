@@ -1,7 +1,9 @@
-// Offline support: cache the app shell, serve from cache first, refresh in the background.
-// Bump VERSION whenever files change so phones pick up the new version.
-const VERSION = 'v2';
+// Offline support. Online, every request goes to the network first so a new
+// version shows up straight away; offline (or on a very slow connection) the
+// cached copy is used. Bump VERSION whenever files change.
+const VERSION = 'v3';
 const CACHE = `otpib-${VERSION}`;
+const NETWORK_TIMEOUT_MS = 4000;
 const FILES = [
   './',
   'index.html',
@@ -26,7 +28,12 @@ const FILES = [
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' skips the browser's HTTP cache, so we never store stale files.
+  event.waitUntil(
+    caches.open(CACHE)
+      .then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', event => {
@@ -40,13 +47,18 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
-  event.respondWith(
-    caches.open(CACHE).then(async cache => {
-      const cached = await cache.match(req, { ignoreSearch: true });
-      const network = fetch(req)
-        .then(res => { if (res.ok) cache.put(req, res.clone()); return res; })
-        .catch(() => cached);
-      return cached || network;
-    })
-  );
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const network = fetch(req, { cache: 'no-cache' }).then(res => {
+      if (res.ok) cache.put(req, res.clone());
+      return res;
+    });
+    const timeout = new Promise(resolve => setTimeout(resolve, NETWORK_TIMEOUT_MS));
+    try {
+      const res = await Promise.race([network, timeout]);
+      if (res) return res;
+    } catch (e) { /* offline */ }
+    const cached = await cache.match(req, { ignoreSearch: true });
+    return cached || network;
+  })());
 });
