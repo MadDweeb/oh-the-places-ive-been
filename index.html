@@ -64,7 +64,7 @@
 
   <!-- Country sheet -->
   <div class="sheet-backdrop" id="country-backdrop" hidden></div>
-  <section class="sheet" id="country-sheet" role="dialog" aria-modal="true" aria-labelledby="country-name" hidden>
+  <section class="sheet sheet-tall" id="country-sheet" role="dialog" aria-modal="true" aria-labelledby="country-name" hidden>
     <div class="sheet-handle" aria-hidden="true"></div>
     <div class="country-head">
       <span class="flag" id="country-flag" aria-hidden="true"></span>
@@ -74,6 +74,11 @@
       </div>
     </div>
     <button class="primary-btn" id="country-toggle">Mark as visited</button>
+    <div class="visit-section">
+      <h3>Visits</h3>
+      <ul class="visits" id="country-visits"></ul>
+      <button class="secondary-btn" id="country-add-visit">+ Add a visit</button>
+    </div>
     <div class="city-section">
       <h3>Cities</h3>
       <ul class="chips" id="country-cities"></ul>
@@ -84,7 +89,7 @@
 
   <!-- City sheet -->
   <div class="sheet-backdrop" id="city-backdrop" hidden></div>
-  <section class="sheet" id="city-sheet" role="dialog" aria-modal="true" aria-labelledby="city-name" hidden>
+  <section class="sheet sheet-tall" id="city-sheet" role="dialog" aria-modal="true" aria-labelledby="city-name" hidden>
     <div class="sheet-handle" aria-hidden="true"></div>
     <div class="country-head">
       <span class="flag" id="city-flag" aria-hidden="true"></span>
@@ -92,6 +97,11 @@
         <h2 id="city-name">City</h2>
         <p class="sub" id="city-sub"></p>
       </div>
+    </div>
+    <div class="visit-section">
+      <h3>Visits</h3>
+      <ul class="visits" id="city-visits"></ul>
+      <button class="secondary-btn" id="city-add-visit">+ Add a visit</button>
     </div>
     <button class="secondary-btn" id="city-country">See country</button>
     <button class="danger-btn" id="city-remove">Remove city</button>
@@ -117,11 +127,51 @@
     <button class="ghost-btn" id="import-close">Cancel</button>
   </section>
 
+  <!-- Visit editor -->
+  <div class="sheet-backdrop" id="visit-backdrop" hidden></div>
+  <section class="sheet sheet-tall" id="visit-sheet" role="dialog" aria-modal="true" aria-labelledby="visit-title" hidden>
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <h2 id="visit-title">Visit</h2>
+    <p class="sub" id="visit-place"></p>
+    <div class="date-row">
+      <label>From<input type="date" id="visit-start"></label>
+      <label>To<input type="date" id="visit-end"></label>
+    </div>
+    <label class="field-label" for="visit-note">Notes</label>
+    <textarea id="visit-note" rows="4" placeholder="Where you stayed, what you ate, who you met…"></textarea>
+    <span class="field-label">Photos</span>
+    <ul class="photo-grid" id="visit-photos"></ul>
+    <label class="secondary-btn file-btn" id="visit-add-photos">+ Add photos<input type="file" id="visit-photo-input" accept="image/*" multiple hidden></label>
+    <button class="primary-btn" id="visit-save">Save visit</button>
+    <button class="danger-btn" id="visit-delete">Delete visit</button>
+    <button class="ghost-btn" id="visit-close">Cancel</button>
+  </section>
+
+  <!-- Restore confirmation -->
+  <div class="sheet-backdrop" id="restore-backdrop" hidden></div>
+  <section class="sheet" id="restore-sheet" role="dialog" aria-modal="true" aria-labelledby="restore-title" hidden>
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <h2 id="restore-title">Restore this backup?</h2>
+    <p class="sub" id="restore-summary"></p>
+    <p class="sub warn">This replaces everything currently in the app on this phone.</p>
+    <button class="primary-btn" id="restore-confirm">Restore</button>
+    <button class="ghost-btn" id="restore-close">Cancel</button>
+  </section>
+
+  <!-- Photo viewer -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Photo" hidden>
+    <img id="lightbox-img" alt="">
+    <button class="lb-btn lb-close" id="lightbox-close" aria-label="Close">✕</button>
+    <button class="lb-btn lb-prev" id="lightbox-prev" aria-label="Previous photo">‹</button>
+    <button class="lb-btn lb-next" id="lightbox-next" aria-label="Next photo">›</button>
+    <p class="lb-count" id="lightbox-count"></p>
+  </div>
+
   <div class="toast" id="toast" role="status" hidden><span id="toast-text"></span><button id="toast-undo">Undo</button></div>
 
   <!-- Settings sheet -->
   <div class="sheet-backdrop" id="settings-backdrop" hidden></div>
-  <section class="sheet" id="settings-sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+  <section class="sheet sheet-tall" id="settings-sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
     <div class="sheet-handle" aria-hidden="true"></div>
     <h2 id="settings-title">Settings</h2>
     <h3>Appearance</h3>
@@ -132,6 +182,11 @@
     </div>
     <h3>Your places</h3>
     <button class="secondary-btn" id="import-open">Import a list</button>
+    <h3>Backup</h3>
+    <p class="sub">Your places and photos are saved only on this phone. Save a backup now and then, for example to Google Drive.</p>
+    <p class="sub" id="backup-last"></p>
+    <button class="secondary-btn" id="backup-save">Save a backup</button>
+    <label class="secondary-btn file-btn">Restore from a backup<input type="file" id="backup-file" accept=".json,application/json" hidden></label>
     <button class="ghost-btn" id="settings-close">Done</button>
   </section>
 

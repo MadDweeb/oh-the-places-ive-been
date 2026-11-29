@@ -1,4 +1,6 @@
-import { store, cityKey } from './store.js';
+import { store, cityKey, countryPlace, cityPlace } from './store.js';
+import { addPhoto, photoUrl, cleanUpPhotos } from './photos.js';
+import { saveBackup, readBackup, restoreBackup, lastBackup } from './backup.js';
 import { COUNTED_COUNTRIES, TOTAL_COUNTRIES, flagFor } from './countries.js';
 import { gradientAt, cssVar } from './color.js';
 import { getPreference, setPreference, onThemeChange } from './theme.js';
@@ -147,7 +149,7 @@ $('toast-undo').addEventListener('click', () => {
 
 /* ---------------- Sheets ---------------- */
 
-const SHEETS = ['country', 'city', 'settings', 'import'];
+const SHEETS = ['country', 'city', 'settings', 'import', 'visit', 'restore'];
 function openSheet(name) {
   SHEETS.forEach(n => { if (n !== name) closeSheet(n); });
   $(name + '-backdrop').hidden = false;
@@ -187,6 +189,10 @@ function renderCountrySheet() {
     `<li class="chip"><span>${esc(c.name)}</span><button data-key="${esc(c.key)}" aria-label="Remove ${esc(c.name)}">✕</button></li>`
   ).join('');
   $('country-add-city').textContent = `+ Add a city in ${countryName(code)}`;
+
+  const visits = $('country-visits');
+  visits.style.setProperty('--chip', countryColor(code));
+  renderVisitCards(visits, store.visitsInCountry(code));
 }
 
 function openCountry(code) {
@@ -217,6 +223,15 @@ $('country-cities').addEventListener('click', e => {
   store.removeCity(btn.dataset.key);
   toast(`Removed ${name}`, snap);
 });
+$('country-add-visit').addEventListener('click', () => {
+  openVisitEditor(countryPlace(currentCountry), null, { back: () => openCountry(currentCountry) });
+});
+$('country-visits').addEventListener('click', e => {
+  const card = e.target.closest('.visit-card');
+  if (!card) return;
+  const code = currentCountry;
+  openVisitEditor(card.dataset.place, card.dataset.id, { back: () => openCountry(code) });
+});
 $('country-add-city').addEventListener('click', () => {
   const code = currentCountry;
   closeSheet('country');
@@ -234,8 +249,21 @@ function openCity(key) {
   $('city-name').textContent = c.name;
   $('city-sub').textContent = `City in ${countryName(c.country)}`;
   $('city-country').textContent = `See ${countryName(c.country)}`;
+  const visits = $('city-visits');
+  visits.style.setProperty('--chip', cityColor(c.country, c.lon));
+  renderVisitCards(visits, store.visitsFor(cityPlace(key)).map(v => ({ ...v, place: cityPlace(key) })));
   openSheet('city');
 }
+$('city-add-visit').addEventListener('click', () => {
+  const key = currentCity;
+  openVisitEditor(cityPlace(key), null, { back: () => openCity(key) });
+});
+$('city-visits').addEventListener('click', e => {
+  const card = e.target.closest('.visit-card');
+  if (!card) return;
+  const key = currentCity;
+  openVisitEditor(card.dataset.place, card.dataset.id, { back: () => openCity(key) });
+});
 $('city-remove').addEventListener('click', () => {
   const c = store.data.cities[currentCity];
   if (!c) return;
@@ -260,7 +288,215 @@ function renderThemeChoice() {
 document.querySelectorAll('[data-theme-choice]').forEach(b => {
   b.addEventListener('click', () => setPreference(b.dataset.themeChoice));
 });
-$('settings-btn').addEventListener('click', () => { renderThemeChoice(); openSheet('settings'); });
+$('settings-btn').addEventListener('click', () => { renderThemeChoice(); renderLastBackup(); openSheet('settings'); });
+
+/* ---------------- Visits ---------------- */
+
+const fmtDay = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const parseDay = d => { const [y, m, day] = d.split('-').map(Number); return new Date(y, m - 1, day); };
+
+function formatRange(start, end) {
+  if (!start && !end) return 'No dates';
+  if (!start || !end || start === end) return fmtDay.format(parseDay(start || end));
+  // formatRange gives "12–20 Mar 2024" or "Mar 12 – 20, 2024" depending on the phone's language.
+  return fmtDay.formatRange(parseDay(start), parseDay(end));
+}
+
+function placeLabel(place) {
+  if (place.startsWith('country:')) return countryName(place.slice(8));
+  const c = store.data.cities[place.slice(5)];
+  return c ? `${c.name}, ${countryName(c.country)}` : '';
+}
+
+function renderVisitCards(list, visits) {
+  list.innerHTML = visits.map(v => {
+    const more = v.photos.length > 4 ? `<span>+${v.photos.length - 4}</span>` : '';
+    const thumbs = v.photos.length
+      ? `<span class="thumbs">${v.photos.slice(0, 4).map(id => `<img data-photo="${esc(id)}" alt="">`).join('')}${more}</span>`
+      : '';
+    return `<li><button class="visit-card" data-place="${esc(v.place)}" data-id="${esc(v.id)}">
+      <span class="when">${esc(formatRange(v.start, v.end))}${v.cityName ? ` <span class="where">· ${esc(v.cityName)}</span>` : ''}</span>
+      ${v.note ? `<span class="note">${esc(v.note)}</span>` : ''}
+      ${thumbs}
+    </button></li>`;
+  }).join('');
+  fillPhotos(list);
+}
+
+/** Load thumbnails into any <img data-photo> inside el. */
+function fillPhotos(el, kind = 'thumb') {
+  el.querySelectorAll('img[data-photo]').forEach(img => {
+    photoUrl(img.dataset.photo, kind).then(url => { if (url) img.src = url; });
+  });
+}
+
+let editing = null; // { place, visit, isNew, back }
+
+function openVisitEditor(place, id, { back } = {}) {
+  const existing = id ? store.visitsFor(place).find(v => v.id === id) : null;
+  const today = new Date().toISOString().slice(0, 10);
+  editing = {
+    place,
+    isNew: !existing,
+    back,
+    visit: existing
+      ? { ...existing, photos: [...existing.photos] }
+      : { id: 'v' + Date.now().toString(36), start: today, end: '', note: '', photos: [] },
+  };
+  $('visit-title').textContent = existing ? 'Edit visit' : 'New visit';
+  $('visit-place').textContent = placeLabel(place);
+  $('visit-start').value = editing.visit.start;
+  $('visit-end').value = editing.visit.end;
+  $('visit-note').value = editing.visit.note;
+  $('visit-delete').hidden = !existing;
+  renderVisitPhotos();
+  openSheet('visit');
+}
+
+function renderVisitPhotos(pending = 0) {
+  const grid = $('visit-photos');
+  grid.innerHTML = editing.visit.photos.map((id, i) => `<li>
+      <button class="view" data-i="${i}" aria-label="View photo ${i + 1}"><img data-photo="${esc(id)}" alt=""></button>
+      <button class="remove" data-i="${i}" aria-label="Remove photo ${i + 1}">✕</button>
+    </li>`).join('') + '<li><span class="loading"></span></li>'.repeat(pending);
+  fillPhotos(grid);
+}
+
+function closeVisitEditor() {
+  const back = editing?.back;
+  editing = null;
+  closeSheet('visit');
+  if (back) back();
+}
+
+$('visit-start').addEventListener('change', e => {
+  // Keep "to" from landing before "from".
+  if ($('visit-end').value && $('visit-end').value < e.target.value) $('visit-end').value = e.target.value;
+  $('visit-end').min = e.target.value;
+});
+$('visit-photo-input').addEventListener('change', async e => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (!editing || !files.length) return;
+  const ed = editing;
+  let left = files.length;
+  renderVisitPhotos(left);
+  for (const f of files) {
+    try {
+      const id = await addPhoto(f);
+      ed.visit.photos.push(id);
+    } catch (err) {
+      toast(`Couldn't add ${f.name || 'a photo'}`);
+    }
+    left--;
+    if (editing === ed) renderVisitPhotos(left);
+  }
+});
+$('visit-photos').addEventListener('click', e => {
+  const rm = e.target.closest('button.remove');
+  if (rm) { editing.visit.photos.splice(+rm.dataset.i, 1); renderVisitPhotos(); return; }
+  const view = e.target.closest('button.view');
+  if (view) openLightbox(editing.visit.photos, +view.dataset.i);
+});
+$('visit-save').addEventListener('click', () => {
+  if (!editing) return;
+  const v = editing.visit;
+  v.start = $('visit-start').value;
+  v.end = $('visit-end').value;
+  if (v.start && v.end && v.end < v.start) [v.start, v.end] = [v.end, v.start];
+  v.note = $('visit-note').value.trim();
+  store.saveVisit(editing.place, v);
+  toast(editing.isNew ? 'Visit saved' : 'Changes saved');
+  closeVisitEditor();
+});
+$('visit-delete').addEventListener('click', () => {
+  if (!editing) return;
+  const snap = store.snapshot();
+  store.deleteVisit(editing.place, editing.visit.id);
+  toast('Visit deleted', snap);
+  closeVisitEditor();
+});
+// Cancel goes back to the place without saving.
+$('visit-close').addEventListener('click', () => { if (editing?.back) setTimeout(editing.back, 0); });
+$('visit-backdrop').addEventListener('click', () => { if (editing?.back) setTimeout(editing.back, 0); });
+
+/* ---------------- Photo viewer ---------------- */
+
+let lb = { ids: [], i: 0 };
+function showLightboxPhoto() {
+  const img = $('lightbox-img');
+  img.removeAttribute('src');
+  photoUrl(lb.ids[lb.i], 'full').then(url => { if (url) img.src = url; });
+  $('lightbox-count').textContent = lb.ids.length > 1 ? `${lb.i + 1} / ${lb.ids.length}` : '';
+  $('lightbox-prev').hidden = $('lightbox-next').hidden = lb.ids.length < 2;
+}
+function openLightbox(ids, i) {
+  lb = { ids, i };
+  $('lightbox').hidden = false;
+  showLightboxPhoto();
+}
+const stepLightbox = d => { lb.i = (lb.i + d + lb.ids.length) % lb.ids.length; showLightboxPhoto(); };
+$('lightbox-close').addEventListener('click', () => { $('lightbox').hidden = true; });
+$('lightbox-prev').addEventListener('click', () => stepLightbox(-1));
+$('lightbox-next').addEventListener('click', () => stepLightbox(1));
+let touchX = null;
+$('lightbox').addEventListener('touchstart', e => { touchX = e.touches[0].clientX; }, { passive: true });
+$('lightbox').addEventListener('touchend', e => {
+  if (touchX === null) return;
+  const dx = e.changedTouches[0].clientX - touchX;
+  touchX = null;
+  if (Math.abs(dx) > 50 && lb.ids.length > 1) stepLightbox(dx < 0 ? 1 : -1);
+});
+
+/* ---------------- Backup ---------------- */
+
+function renderLastBackup() {
+  const last = lastBackup();
+  $('backup-last').textContent = last ? `Last backup: ${fmtDay.format(new Date(last))}` : 'No backup saved yet.';
+}
+$('backup-save').addEventListener('click', async () => {
+  const btn = $('backup-save');
+  btn.disabled = true; btn.textContent = 'Preparing backup…';
+  try {
+    const how = await saveBackup();
+    if (how !== 'cancelled') toast(how === 'shared' ? 'Backup shared' : 'Backup saved to Downloads');
+  } catch (e) {
+    toast("Couldn't create the backup");
+  }
+  btn.disabled = false; btn.textContent = 'Save a backup';
+  renderLastBackup();
+});
+
+let pendingRestore = null;
+$('backup-file').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const info = await readBackup(file);
+    pendingRestore = info.payload;
+    const when = info.exportedAt ? fmtDay.format(new Date(info.exportedAt)) : 'an unknown date';
+    const n = (x, one, many) => `${x} ${x === 1 ? one : many}`;
+    $('restore-summary').textContent = `Backup from ${when}: ${n(info.countries, 'country', 'countries')}, ${n(info.cities, 'city', 'cities')}, ${n(info.visits, 'visit', 'visits')} and ${n(info.photos, 'photo', 'photos')}.`;
+    openSheet('restore');
+  } catch (err) {
+    toast(err.message);
+  }
+});
+$('restore-confirm').addEventListener('click', async () => {
+  if (!pendingRestore) return;
+  const btn = $('restore-confirm');
+  btn.disabled = true; btn.textContent = 'Restoring…';
+  try {
+    await restoreBackup(pendingRestore);
+    toast('Backup restored');
+  } catch (e) {
+    toast("Couldn't restore that backup");
+  }
+  pendingRestore = null;
+  btn.disabled = false; btn.textContent = 'Restore';
+  closeSheet('restore');
+});
 
 /* ---------------- Search ---------------- */
 
@@ -467,7 +703,8 @@ $('import-add').addEventListener('click', () => {
 
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  if (!$('search-panel').hidden) closeSearch();
+  if (!$('lightbox').hidden) $('lightbox').hidden = true;
+  else if (!$('search-panel').hidden) closeSearch();
   else SHEETS.forEach(closeSheet);
 });
 
@@ -475,10 +712,16 @@ store.subscribe(() => {
   redrawMap();
   renderStats();
   if (!$('country-sheet').hidden) renderCountrySheet();
+  if (!$('city-sheet').hidden && currentCity) {
+    if (store.data.cities[currentCity]) openCity(currentCity); else closeSheet('city');
+  }
 });
 onThemeChange(() => { redrawMap(); renderThemeChoice(); });
 window.addEventListener('resize', () => map.invalidateSize());
 renderStats();
+
+// Tidy away photos that no visit uses any more (from deleted visits or cancelled edits).
+setTimeout(() => cleanUpPhotos([...store.usedPhotoIds(), ...(editing?.visit.photos || [])]).catch(() => {}), 3000);
 
 if ('serviceWorker' in navigator) {
   // When a new version of the app takes over, reload once so it shows straight away.
