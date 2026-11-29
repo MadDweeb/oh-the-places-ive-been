@@ -81,6 +81,7 @@
       </div>
     </div>
     <button class="primary-btn" id="country-toggle">Mark as visited</button>
+    <button class="secondary-btn home-btn" id="country-home">Set as home</button>
     <div class="visit-section">
       <h3>Visits</h3>
       <ul class="visits" id="country-visits"></ul>
@@ -110,6 +111,7 @@
       <ul class="visits" id="city-visits"></ul>
       <button class="secondary-btn" id="city-add-visit">+ Add a visit</button>
     </div>
+    <button class="secondary-btn home-btn" id="city-home">Set as home</button>
     <button class="secondary-btn" id="city-country">See country</button>
     <button class="danger-btn" id="city-remove">Remove city</button>
     <button class="ghost-btn" id="city-close">Close</button>
@@ -204,6 +206,14 @@
       <button role="radio" data-theme-choice="dark">Dark</button>
       <button role="radio" data-theme-choice="system">Match phone</button>
     </div>
+    <h3>Home</h3>
+    <p class="sub" id="home-current">Not set yet.</p>
+    <button class="secondary-btn" id="home-set">Set your home</button>
+    <label class="switch-row">
+      <span>Show lines from home</span>
+      <input type="checkbox" id="lines-toggle" role="switch">
+      <span class="switch" aria-hidden="true"></span>
+    </label>
     <h3>Your places</h3>
     <button class="secondary-btn" id="import-open">Import a list</button>
     <h3>Backup</h3>

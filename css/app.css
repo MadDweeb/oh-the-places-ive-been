@@ -12,6 +12,7 @@
   --land: #ece3d3;
   --border: #c9bba3;
   --track: #e7dfd1;
+  --needle: #5b6472;
   --shadow: 0 8px 30px rgba(31, 42, 55, .14);
   color-scheme: light;
 }
@@ -28,6 +29,7 @@
     --land: #2a3549;
     --border: #435069;
     --track: #273246;
+    --needle: #c3ccd8;
     --shadow: 0 8px 30px rgba(0, 0, 0, .45);
     color-scheme: dark;
   }
@@ -44,6 +46,7 @@
   --land: #2a3549;
   --border: #435069;
   --track: #273246;
+  --needle: #c3ccd8;
   --shadow: 0 8px 30px rgba(0, 0, 0, .45);
   color-scheme: dark;
 }
@@ -685,3 +688,49 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .with-row input:focus { outline: none; border-color: var(--grad-a); }
 .with-row .secondary-btn { width: auto; margin: 0; padding: 0 18px; min-height: 0; }
 .visit-card .with { display: block; margin-top: 2px; color: var(--muted); font-size: .85rem; font-weight: 600; }
+
+/* ---------- Ball pins and home ---------- */
+.ball-pin, .home-pin { background: none; border: 0; }
+.ball-pin svg, .home-pin svg {
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .35));
+}
+.ball-pin .needle { stroke: var(--needle); }
+.home-btn.is-home { background: transparent; color: var(--muted); border: 2px dashed var(--track); }
+
+/* ---------- Switch ---------- */
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  margin-top: 8px;
+  padding: 0 4px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.switch-row input { position: absolute; opacity: 0; pointer-events: none; }
+.switch {
+  position: relative;
+  flex: none;
+  width: 50px; height: 30px;
+  border-radius: 999px;
+  background: var(--track);
+  transition: background .2s;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px; left: 3px;
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+  transition: transform .2s;
+}
+.switch-row input:checked + .switch { background: linear-gradient(90deg in oklch, var(--grad-a), var(--grad-b)); }
+.switch-row input:checked + .switch::after { transform: translateX(20px); }
+.switch-row input:focus-visible + .switch { outline: 2px solid var(--grad-a); outline-offset: 2px; }
+.switch-row input:disabled + .switch { opacity: .5; }
