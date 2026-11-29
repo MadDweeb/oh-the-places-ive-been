@@ -1,0 +1,239 @@
+/* ---------- Theme tokens ----------
+   Two-color gradient: ocean blue -> sunset coral, blended in OKLCH.
+   Countries pick a color along it; cities (later) use a darker shade. */
+:root {
+  --grad-a: #1e9fd0;          /* ocean blue */
+  --grad-b: #ff6f5e;          /* sunset coral */
+  --bg: #f6f1e8;              /* warm paper */
+  --surface: #fffdf9;
+  --text: #1f2a37;
+  --muted: #6b7280;
+  --ocean: #d6ebef;
+  --land: #ece3d3;
+  --border: #c9bba3;
+  --track: #e7dfd1;
+  --shadow: 0 8px 30px rgba(31, 42, 55, .14);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --grad-a: #45bdf0;
+    --grad-b: #ff8a76;
+    --bg: #0f1623;
+    --surface: #182233;
+    --text: #e8edf4;
+    --muted: #94a3b8;
+    --ocean: #111b2b;
+    --land: #2a3549;
+    --border: #435069;
+    --track: #273246;
+    --shadow: 0 8px 30px rgba(0, 0, 0, .45);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --grad-a: #45bdf0;
+  --grad-b: #ff8a76;
+  --bg: #0f1623;
+  --surface: #182233;
+  --text: #e8edf4;
+  --muted: #94a3b8;
+  --ocean: #111b2b;
+  --land: #2a3549;
+  --border: #435069;
+  --track: #273246;
+  --shadow: 0 8px 30px rgba(0, 0, 0, .45);
+  color-scheme: dark;
+}
+
+/* ---------- Base ---------- */
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+
+/* ---------- Top bar ---------- */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(env(safe-area-inset-top) + 12px) 16px 4px;
+}
+.title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: .01em;
+}
+.icon-btn {
+  width: 44px; height: 44px;
+  display: grid; place-items: center;
+  border: 0; border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+}
+.icon-btn:active { background: var(--track); }
+
+/* ---------- Stats ---------- */
+.stats { padding: 4px 16px 12px; }
+.stats-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.stats p { margin: 0; }
+.count strong { font-size: 2rem; font-weight: 800; }
+.count .of { font-size: 1.1rem; color: var(--muted); font-weight: 600; }
+.count .label { color: var(--muted); }
+.percent {
+  font-size: 2rem;
+  font-weight: 800;
+  background: linear-gradient(90deg in oklch, var(--grad-a), var(--grad-b));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.progress {
+  margin-top: 8px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--track);
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  width: 0;
+  min-width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg in oklch, var(--grad-a), var(--grad-b));
+  background-size: var(--fill-bg, 100%) 100%;
+  transition: width .5s cubic-bezier(.2, .8, .2, 1);
+}
+
+/* ---------- Map ---------- */
+.map-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 0 12px calc(env(safe-area-inset-bottom) + 12px);
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+#map { position: absolute; inset: 0; background: var(--ocean); }
+.leaflet-container { background: var(--ocean); font-family: inherit; }
+.leaflet-control-attribution {
+  background: color-mix(in srgb, var(--surface) 80%, transparent) !important;
+  color: var(--muted) !important;
+  font-size: 10px;
+}
+.leaflet-control-attribution a { color: var(--muted) !important; }
+.map-hint {
+  position: absolute;
+  left: 50%; top: 12px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--muted);
+  font-size: .8rem;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 500;
+  box-shadow: var(--shadow);
+  transition: opacity .3s;
+}
+.map-hint.hide { opacity: 0; }
+
+/* ---------- Bottom sheets ---------- */
+.sheet-backdrop {
+  position: fixed; inset: 0;
+  background: rgba(0, 0, 0, .3);
+  z-index: 1000;
+}
+.sheet {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 1001;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 8px 16px calc(env(safe-area-inset-bottom) + 16px);
+  background: var(--surface);
+  border-radius: 24px 24px 0 0;
+  box-shadow: var(--shadow);
+  animation: sheet-up .22s ease-out;
+}
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+[hidden] { display: none !important; }
+.sheet-handle {
+  width: 40px; height: 4px;
+  margin: 4px auto 16px;
+  border-radius: 999px;
+  background: var(--track);
+}
+.sheet h2 { margin: 0; font-size: 1.3rem; }
+.country-head { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+.flag { font-size: 2.6rem; line-height: 1; }
+.sub { margin: 4px 0 0; color: var(--muted); font-size: .9rem; }
+
+.primary-btn, .ghost-btn {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  border-radius: 14px;
+  font-weight: 700;
+  font-size: 1rem;
+}
+.primary-btn {
+  border: 0;
+  color: #fff;
+  background: linear-gradient(90deg in oklch, var(--grad-a), var(--grad-b));
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .18);
+}
+.primary-btn.is-visited {
+  background: var(--track);
+  color: var(--text);
+  text-shadow: none;
+}
+.ghost-btn {
+  margin-top: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+/* ---------- Segmented control ---------- */
+#settings-title { margin-bottom: 14px; }
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--track);
+}
+.segmented button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  font-weight: 600;
+  color: var(--muted);
+}
+.segmented button[aria-checked="true"] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .12);
+}
