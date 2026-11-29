@@ -36,6 +36,19 @@ function write() {
 
 const now = () => new Date().toISOString();
 
+/** Mark a country visited, keeping its first "added" date. */
+function markCountry(code) {
+  data.countries[code] = data.countries[code] || { addedAt: now() };
+}
+
+/** Save a city (and its country), keeping it as it was if it's already there. Returns its key. */
+function putCity(city) {
+  const key = cityKey(city);
+  data.cities[key] = data.cities[key] || { name: city.name, country: city.country, lat: city.lat, lon: city.lon, addedAt: now() };
+  markCountry(city.country);
+  return key;
+}
+
 /** Stable key for a city, so the same place found two ways isn't added twice. */
 export function cityKey(city) {
   const name = city.name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -54,7 +67,7 @@ export const store = {
 
   setVisited(code, visited) {
     if (visited) {
-      data.countries[code] = data.countries[code] || { addedAt: now() };
+      markCountry(code);
     } else {
       delete data.countries[code];
       delete data.visits[countryPlace(code)];
@@ -71,11 +84,7 @@ export const store = {
   citiesIn(code) { return this.cities().filter(c => c.country === code).sort((a, b) => a.name.localeCompare(b.name)); },
 
   addCity(city) {
-    const key = cityKey(city);
-    if (!data.cities[key]) {
-      data.cities[key] = { name: city.name, country: city.country, lat: city.lat, lon: city.lon, addedAt: now() };
-    }
-    data.countries[city.country] = data.countries[city.country] || { addedAt: now() };
+    const key = putCity(city);
     write();
     return key;
   },
@@ -105,10 +114,7 @@ export const store = {
     const clean = { id: visit.id, start: visit.start || '', end: visit.end || '', note: visit.note || '', photos: visit.photos || [], with: visit.with || [] };
     if (i >= 0) list[i] = clean; else list.push(clean);
     // Saving a visit to a country marks it visited.
-    if (place.startsWith('country:')) {
-      const code = place.slice(8);
-      data.countries[code] = data.countries[code] || { addedAt: now() };
-    }
+    if (place.startsWith('country:')) markCountry(place.slice(8));
     write();
   },
 
@@ -126,7 +132,7 @@ export const store = {
   setHome(home) {
     if (home) {
       data.home = { type: home.type, name: home.name, country: home.country, lat: home.lat, lon: home.lon };
-      data.countries[home.country] = data.countries[home.country] || { addedAt: now() };
+      markCountry(home.country);
     } else {
       delete data.home;
     }
@@ -189,13 +195,8 @@ export const store = {
   /** Add many places in one save. Each item is {type:'country', code} or {type:'city', ...city}. */
   addMany(items) {
     for (const it of items) {
-      if (it.type === 'country') {
-        data.countries[it.code] = data.countries[it.code] || { addedAt: now() };
-      } else {
-        const key = cityKey(it);
-        data.cities[key] = data.cities[key] || { name: it.name, country: it.country, lat: it.lat, lon: it.lon, addedAt: now() };
-        data.countries[it.country] = data.countries[it.country] || { addedAt: now() };
-      }
+      if (it.type === 'country') markCountry(it.code);
+      else putCity(it);
     }
     write();
   },

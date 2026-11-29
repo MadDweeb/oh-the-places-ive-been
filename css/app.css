@@ -16,29 +16,12 @@
   --dim: #1f2a37;             /* dims everything but the focused country */
   --dim-opacity: .28;
   --shadow: 0 8px 30px rgba(31, 42, 55, .14);
+  --danger: #d64545;
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --grad-a: #45bdf0;
-    --grad-b: #ff8a76;
-    --bg: #0f1623;
-    --surface: #182233;
-    --text: #e8edf4;
-    --muted: #94a3b8;
-    --ocean: #111b2b;
-    --land: #2a3549;
-    --border: #435069;
-    --track: #273246;
-    --needle: #c3ccd8;
-    --dim: #000;
-    --dim-opacity: .5;
-    --shadow: 0 8px 30px rgba(0, 0, 0, .45);
-    color-scheme: dark;
-  }
-}
-
+/* theme.js (and the script in index.html) always sets data-theme to light or
+   dark, resolving "Match phone" itself, so the dark colours live in one place. */
 :root[data-theme="dark"] {
   --grad-a: #45bdf0;
   --grad-b: #ff8a76;
@@ -54,6 +37,7 @@
   --dim: #000;
   --dim-opacity: .5;
   --shadow: 0 8px 30px rgba(0, 0, 0, .45);
+  --danger: #ff8a80;
   color-scheme: dark;
 }
 
@@ -402,10 +386,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
   font-weight: 700;
   font-size: 1rem;
 }
-.danger-btn { color: #d64545; }
-:root[data-theme="dark"] .danger-btn { color: #ff8a80; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .danger-btn { color: #ff8a80; } }
+.danger-btn { color: var(--danger); }
 .secondary-btn:disabled { opacity: .5; }
+
+/* ---------- Text fields ---------- */
+#import-text, .date-row input, #visit-note, .with-row input {
+  padding: 10px 12px;
+  border: 2px solid var(--track);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+#import-text:focus, .date-row input:focus, #visit-note:focus, .with-row input:focus { outline: none; border-color: var(--grad-a); }
 
 /* ---------- Cities in the country sheet ---------- */
 .city-section h3 { margin-top: 20px; }
@@ -450,14 +443,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
   display: block;
   width: 100%;
   padding: 12px;
-  border: 2px solid var(--track);
   border-radius: 14px;
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
   resize: vertical;
 }
-#import-text:focus { outline: none; border-color: var(--grad-a); }
 .file-btn { cursor: pointer; }
 #import-check, #import-add { margin-top: 8px; }
 .import-list {
@@ -562,17 +550,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
   display: block;
   width: 100%;
   margin-top: 6px;
-  padding: 10px 12px;
-  border: 2px solid var(--track);
-  border-radius: 12px;
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
   text-transform: none;
   letter-spacing: 0;
 }
 #visit-note { margin-top: 0; resize: vertical; }
-.date-row input:focus, #visit-note:focus { outline: none; border-color: var(--grad-a); }
 .photo-grid {
   list-style: none;
   margin: 0;
@@ -704,16 +685,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .with-chips:empty { display: none; }
 .with-chips { margin-bottom: 8px; }
 .with-row { display: flex; gap: 8px; }
-.with-row input {
-  flex: 1; min-width: 0;
-  padding: 10px 12px;
-  border: 2px solid var(--track);
-  border-radius: 12px;
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
-}
-.with-row input:focus { outline: none; border-color: var(--grad-a); }
+.with-row input { flex: 1; min-width: 0; }
 .with-row .secondary-btn { width: auto; margin: 0; padding: 0 18px; min-height: 0; }
 /* Where: the whole country or one of its cities */
 .where-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; }

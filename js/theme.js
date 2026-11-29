@@ -17,9 +17,8 @@ export function isDark() {
 }
 
 function apply() {
-  const pref = getPreference();
-  if (pref === 'system') delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = pref;
+  // Always light or dark (never unset), so the CSS only needs one set of dark colours.
+  document.documentElement.dataset.theme = isDark() ? 'dark' : 'light';
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   listeners.forEach(fn => fn());
