@@ -1,6 +1,6 @@
 // Offline support: cache the app shell, serve from cache first, refresh in the background.
 // Bump VERSION whenever files change so phones pick up the new version.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = `otpib-${VERSION}`;
 const FILES = [
   './',
@@ -12,6 +12,9 @@ const FILES = [
   'js/theme.js',
   'js/color.js',
   'js/countries.js',
+  'js/places.js',
+  'data/country-names.json',
+  'data/cities.tsv',
   'data/countries.topo.json',
   'vendor/leaflet/leaflet.js',
   'vendor/leaflet/leaflet.css',
