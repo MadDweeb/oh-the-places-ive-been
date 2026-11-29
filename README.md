@@ -19,6 +19,7 @@ A personal travel map for your phone. Countries you've visited light up on a wor
 - **Backup:** Settings → Save a backup writes one `.json` file with your places, visits and photos (via the share sheet, so it can go straight to Google Drive). Restore from a backup replaces what's on the phone.
 - The counter counts the 193 UN member states plus Vatican City and Palestine. Territories such as Hong Kong or Greenland can still be marked but don't add to the total.
 - Visited countries are coloured along a two-colour gradient (ocean blue to sunset coral) by longitude. Change `--grad-a` and `--grad-b` in `css/app.css` to try other colours.
+- Code layout: `js/app.js` starts the app and connects the screens, each of which has its own file (`map.js`, `pins.js`, `country-sheet.js`, `city-sheet.js`, `visit-editor.js`, `search.js`, `settings-sheet.js` and so on). `layers.js` makes the phone's back button close whatever is open on top. Saved data lives in `store.js` (localStorage) and IndexedDB (`photos.js`, `shapes.js`).
 - Every push to `main` publishes the site with GitHub Pages (`.github/workflows/pages.yml`). When you change any app file, bump `VERSION` in `sw.js` so installed copies update.
 
 ## Run it locally

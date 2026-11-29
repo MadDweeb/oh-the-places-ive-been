@@ -117,19 +117,21 @@ export function searchLocal(query, { country = null, limit = 40 } = {}) {
 
 /* ---------- Online (OpenStreetMap Nominatim) ---------- */
 
+/** A Nominatim search URL in English for the given parameters (country: ISO code to limit to). */
+export function nominatimUrl(params, country = null) {
+  const url = new URL('https://nominatim.openstreetmap.org/search');
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  url.searchParams.set('accept-language', 'en');
+  if (country && /^[A-Z]{2}$/.test(country)) url.searchParams.set('countrycodes', country.toLowerCase());
+  return url;
+}
+
 /**
  * Looks up towns, villages and other places that aren't in the offline list.
  * Only runs when the user taps "Search online", so typing never leaves the phone.
  */
 export async function searchOnline(query, { country = null } = {}) {
-  const url = new URL('https://nominatim.openstreetmap.org/search');
-  url.searchParams.set('q', query);
-  url.searchParams.set('format', 'jsonv2');
-  url.searchParams.set('addressdetails', '1');
-  url.searchParams.set('limit', '10');
-  url.searchParams.set('accept-language', 'en');
-  url.searchParams.set('featureType', 'settlement');
-  if (country && /^[A-Z]{2}$/.test(country)) url.searchParams.set('countrycodes', country.toLowerCase());
+  const url = nominatimUrl({ q: query, format: 'jsonv2', addressdetails: '1', limit: '10', featureType: 'settlement' }, country);
   const res = await fetch(url, { headers: { Accept: 'application/json' } });
   if (!res.ok) throw new Error('Search failed');
   const rows = await res.json();

@@ -8,12 +8,16 @@
 // change later without fetching again.
 
 import { tx } from './db.js';
-import { fold } from './places.js';
+import { fold, nominatimUrl } from './places.js';
+import { polygons, bbox, overlaps, ringArea, ringContains } from './geo.js';
 
 const RETRY_NONE_AFTER_MS = 30 * 24 * 3600 * 1000; // look again for missing outlines after 30 days
 const GAP_MS = 1100;                                 // Nominatim allows one request per second
 
 const cache = new Map();   // key -> { geometry, bounds } | null (no outline)
+const saved = new Map();   // key -> { fetchedAt, found }: what's in the database
+let ready;                   // resolves once initShapes has loaded what's saved
+const loaded = new Promise(resolve => { ready = resolve; });
 const queued = new Set();
 const queue = [];
 let running = false;
@@ -27,9 +31,16 @@ let landFor = () => null;
 export async function initShapes(callback, land) {
   onShape = callback;
   if (land) landFor = land;
-  const all = await tx('shapes', 'readonly', s => s.getAll());
-  for (const rec of all) cache.set(rec.key, prepare(rec.key, rec.geometry));
-  return all.length;
+  try {
+    const all = await tx('shapes', 'readonly', s => s.getAll());
+    for (const rec of all) {
+      cache.set(rec.key, prepare(rec.key, rec.geometry));
+      saved.set(rec.key, { fetchedAt: rec.fetchedAt, found: Boolean(rec.geometry) });
+    }
+    return all.length;
+  } finally {
+    ready();
+  }
 }
 
 const countryOf = key => key.split(':')[0];
@@ -39,16 +50,6 @@ function prepare(key, geometry) {
   const trimmed = trimToLand(geometry, landFor(countryOf(key)));
   return trimmed ? withBounds(trimmed) : null;
 }
-
-const bbox = ring => {
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const [x, y] of ring) {
-    if (x < minX) minX = x; if (x > maxX) maxX = x;
-    if (y < minY) minY = y; if (y > maxY) maxY = y;
-  }
-  return [minX, minY, maxX, maxY];
-};
-const overlaps = (a, b) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
 
 /** The part of a city outline that's on land. Null if none of it is. */
 function trimToLand(geometry, land) {
@@ -71,44 +72,19 @@ function trimToLand(geometry, land) {
 export const shapeFor = key => cache.get(key) || null;
 
 function withBounds(geometry) {
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const poly of polygons(geometry)) for (const [x, y] of poly[0]) {
-    if (x < minX) minX = x; if (x > maxX) maxX = x;
-    if (y < minY) minY = y; if (y > maxY) maxY = y;
-  }
+  const [minX, minY, maxX, maxY] = bbox(polygons(geometry).flatMap(p => p[0]));
   return { geometry, bounds: [[minY, minX], [maxY, maxX]] };
 }
 
-const polygons = g => (g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []);
-
-function ringContains(ring, x, y) {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i], [xj, yj] = ring[j];
-    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
 const contains = (g, lon, lat) => polygons(g).some(p => ringContains(p[0], lon, lat));
-const area = g => polygons(g).reduce((sum, p) => {
-  let a = 0;
-  const r = p[0];
-  for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] + r[i][0]) * (r[j][1] - r[i][1]);
-  return sum + Math.abs(a / 2);
-}, 0);
+const area = g => polygons(g).reduce((sum, p) => sum + ringArea(p[0]), 0);
 
 const CITY_TYPES = new Set(['city', 'town', 'village', 'municipality', 'hamlet', 'suburb', 'borough', 'city_district', 'island']);
 
 /** Ask OpenStreetMap for the city's outline. Returns a geometry, or null if it has none. */
 async function fetchOutline(city) {
-  const url = new URL('https://nominatim.openstreetmap.org/search');
-  url.searchParams.set('q', city.name);
-  if (/^[A-Z]{2}$/.test(city.country)) url.searchParams.set('countrycodes', city.country.toLowerCase());
-  url.searchParams.set('format', 'geojson');
-  url.searchParams.set('polygon_geojson', '1');
-  url.searchParams.set('polygon_threshold', '0.001'); // ~100 m detail keeps outlines small
-  url.searchParams.set('limit', '8');
-  url.searchParams.set('accept-language', 'en');
+  // polygon_threshold 0.001: ~100 m detail keeps outlines small.
+  const url = nominatimUrl({ q: city.name, format: 'geojson', polygon_geojson: '1', polygon_threshold: '0.001', limit: '8' }, city.country);
   const res = await fetch(url, { headers: { Accept: 'application/geo+json, application/json' } });
   if (!res.ok) throw new Error('lookup failed');
   const fc = await res.json();
@@ -129,10 +105,10 @@ async function fetchOutline(city) {
 
 /** Make sure we have (or are fetching) the outline for each city. */
 export async function ensureShapes(cities) {
-  const saved = new Map((await tx('shapes', 'readonly', s => s.getAll())).map(r => [r.key, r]));
+  await loaded; // what's saved is kept in memory, so this doesn't read the database each time
   for (const c of cities) {
     const rec = saved.get(c.key);
-    if (rec && (rec.geometry || Date.now() - rec.fetchedAt < RETRY_NONE_AFTER_MS)) continue;
+    if (rec && (rec.found || Date.now() - rec.fetchedAt < RETRY_NONE_AFTER_MS)) continue;
     if (queued.has(c.key)) continue;
     queued.add(c.key);
     queue.push(c);
@@ -147,7 +123,9 @@ async function run() {
     const city = queue.shift();
     try {
       const geometry = await fetchOutline(city);
-      await tx('shapes', 'readwrite', s => s.put({ key: city.key, geometry, fetchedAt: Date.now() }));
+      const rec = { key: city.key, geometry, fetchedAt: Date.now() };
+      await tx('shapes', 'readwrite', s => s.put(rec));
+      saved.set(city.key, { fetchedAt: rec.fetchedAt, found: Boolean(geometry) });
       const shape = prepare(city.key, geometry);
       cache.set(city.key, shape);
       queued.delete(city.key);

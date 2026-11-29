@@ -1,7 +1,7 @@
 // Offline support. Online, every request goes to the network first so a new
 // version shows up straight away; offline (or on a very slow connection) the
 // cached copy is used. Bump VERSION whenever files change.
-const VERSION = 'v11';
+const VERSION = 'v12';
 const CACHE = `otpib-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const FILES = [
@@ -10,15 +10,34 @@ const FILES = [
   'manifest.webmanifest',
   'css/app.css',
   'js/app.js',
-  'js/store.js',
-  'js/theme.js',
+  'js/backup.js',
+  'js/city-sheet.js',
   'js/color.js',
   'js/countries.js',
-  'js/places.js',
-  'js/photos.js',
+  'js/country-sheet.js',
   'js/db.js',
+  'js/dom.js',
+  'js/filter.js',
+  'js/geo.js',
+  'js/home.js',
+  'js/import-sheet.js',
+  'js/lightbox.js',
+  'js/map.js',
+  'js/palette.js',
+  'js/people-sheet.js',
+  'js/photos.js',
+  'js/pins.js',
+  'js/places.js',
+  'js/search.js',
+  'js/settings-sheet.js',
   'js/shapes.js',
-  'js/backup.js',
+  'js/sheets.js',
+  'js/stats.js',
+  'js/store.js',
+  'js/theme.js',
+  'js/toast.js',
+  'js/visit-cards.js',
+  'js/visit-editor.js',
   'data/country-names.json',
   'data/cities.tsv',
   'data/countries.topo.json',
