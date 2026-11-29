@@ -1,0 +1,28 @@
+# Oh, the Places I've Been
+
+A personal travel map for your phone. Countries you've visited light up on a world map, and the header shows how many of the world's 195 countries you've been to.
+
+## Install on Android
+
+1. Open **https://maddweeb.github.io/oh-the-places-ive-been/** in Chrome.
+2. Tap the **⋮** menu, then **Add to Home screen** (or **Install app**).
+3. Open it from your home screen. It works offline, and your data stays on your phone.
+
+## How it works
+
+- Plain HTML, CSS and JavaScript with no build step. The map uses [Leaflet](https://leafletjs.com/) and country borders from [Natural Earth](https://www.naturalearthdata.com/) (public domain).
+- The counter counts the 193 UN member states plus Vatican City and Palestine. Territories such as Hong Kong or Greenland can still be marked but don't add to the total.
+- Visited countries are coloured along a two-colour gradient (ocean blue to sunset coral) by longitude. Change `--grad-a` and `--grad-b` in `css/app.css` to try other colours.
+- Every push to `main` publishes the site with GitHub Pages (`.github/workflows/pages.yml`). When you change any app file, bump `VERSION` in `sw.js` so installed copies update.
+
+## Run it locally
+
+```sh
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000.
+
+## Rebuilding the country borders
+
+`data/countries.topo.json` is generated from Natural Earth's 1:50m countries with `scripts/build-countries.sh`.
