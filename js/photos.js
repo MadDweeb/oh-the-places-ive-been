@@ -2,31 +2,9 @@
 // Each photo is shrunk before saving: a full view (longest side 1600px) and a
 // small thumbnail for lists.
 
-const DB_NAME = 'otpib';
-const STORE = 'photos';
-let dbPromise = null;
+import { tx as dbTx } from './db.js';
 
-function db() {
-  if (!dbPromise) {
-    dbPromise = new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, 1);
-      req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'id' });
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-  }
-  return dbPromise;
-}
-
-function tx(mode, fn) {
-  return db().then(d => new Promise((resolve, reject) => {
-    const t = d.transaction(STORE, mode);
-    const out = fn(t.objectStore(STORE));
-    t.oncomplete = () => resolve(out && 'result' in out ? out.result : out);
-    t.onerror = () => reject(t.error);
-    t.onabort = () => reject(t.error);
-  }));
-}
+const tx = (mode, fn) => dbTx('photos', mode, fn);
 
 async function resize(source, maxSide, quality) {
   const bitmap = source instanceof Blob
