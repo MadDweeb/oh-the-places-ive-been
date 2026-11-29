@@ -16,7 +16,7 @@ export async function initCountries(features) {
   countries = features.map(f => {
     const names = new Set([fold(f.properties.name), fold(f.id)]);
     (extra[f.id] || []).forEach(n => names.add(fold(n)));
-    return { code: f.id, name: f.properties.name, names: [...names].filter(Boolean), lon: f.properties.lon };
+    return { code: f.id, name: f.properties.name, names: [...names].filter(Boolean), lon: f.properties.lon, lat: f.properties.lat };
   });
   countries.forEach(c => countryByCode.set(c.code, c));
 }

@@ -4,7 +4,8 @@
 //   version: 1,
 //   countries: { [code]: { addedAt } },
 //   cities:    { [key]:  { name, country, lat, lon, addedAt } },
-//   visits:    { [placeKey]: [{ id, start, end, note, photos: [photoId], with: [name] }] }
+//   visits:    { [placeKey]: [{ id, start, end, note, photos: [photoId], with: [name] }] },
+//   home:      { type: 'city' | 'country', name, country, lat, lon } | undefined
 // }
 // placeKey is "country:JP" or "city:<city key>". Photo files live in IndexedDB (photos.js).
 
@@ -114,6 +115,21 @@ export const store = {
   deleteVisit(place, id) {
     data.visits[place] = (data.visits[place] || []).filter(v => v.id !== id);
     if (!data.visits[place].length) delete data.visits[place];
+    write();
+  },
+
+  /* ----- Home ----- */
+
+  get home() { return data.home || null; },
+
+  /** Set (or clear, with null) your home. Your home country counts as visited. */
+  setHome(home) {
+    if (home) {
+      data.home = { type: home.type, name: home.name, country: home.country, lat: home.lat, lon: home.lon };
+      data.countries[home.country] = data.countries[home.country] || { addedAt: now() };
+    } else {
+      delete data.home;
+    }
     write();
   },
 

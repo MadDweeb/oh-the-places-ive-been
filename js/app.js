@@ -74,7 +74,6 @@ function styleFor(feature) {
   };
 }
 
-const cityRadius = () => Math.max(3.5, Math.min(8, 3 + map.getZoom() * 0.9));
 
 // A city is drawn as its real outline once that outline is big enough on screen
 // to see (and we have one); otherwise as a dot.
@@ -86,12 +85,96 @@ function shapeOnScreenPx(bounds) {
   return Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y));
 }
 
+/* ----- Pins ----- */
+
+const markerLayer = L.layerGroup().addTo(map);
+const lineLayer = L.layerGroup().addTo(map);
+
+function ballPinIcon(color) {
+  return L.divIcon({
+    className: 'ball-pin',
+    iconSize: [22, 34],
+    iconAnchor: [11, 33],
+    html: `<svg width="22" height="34" viewBox="0 0 22 34" aria-hidden="true">
+      <line class="needle" x1="11" y1="17" x2="11" y2="33" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="11" cy="10" r="8.5" fill="${color}" stroke="#fff" stroke-width="1.5"/>
+      <circle cx="8" cy="7" r="2.8" fill="#fff" opacity=".55"/>
+    </svg>`,
+  });
+}
+
+function homePinIcon() {
+  const a = cssVar('--grad-a'), b = cssVar('--grad-b');
+  return L.divIcon({
+    className: 'home-pin',
+    iconSize: [36, 44],
+    iconAnchor: [18, 42],
+    html: `<svg width="36" height="44" viewBox="0 0 36 44" aria-hidden="true">
+      <defs><linearGradient id="home-grad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>
+      <path d="M18 43C18 43 3 27.5 3 17a15 15 0 1 1 30 0C33 27.5 18 43 18 43Z" fill="url(#home-grad)" stroke="#fff" stroke-width="2"/>
+      <path d="M18 9.5 10 16v9h5.5v-5.5h5V25H26v-9l-8-6.5Z" fill="#fff"/>
+    </svg>`,
+  });
+}
+
+/* ----- Lines from home ----- */
+
+const LINES_KEY = 'otpib.lines';
+function linesEnabled() {
+  try { return localStorage.getItem(LINES_KEY) !== 'off'; } catch (e) { return true; }
+}
+
+// A gentle curve from home to a place, computed in the map's flat projection so
+// it never runs off the edge of the world. The dash pattern is in screen pixels,
+// so it looks the same at every zoom while the curve follows the map.
+function arc(from, to) {
+  const crs = map.options.crs;
+  const a = crs.latLngToPoint(L.latLng(from), 0);
+  const b = crs.latLngToPoint(L.latLng(to), 0);
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 0.05) return null;
+  let nx = -dy / len, ny = dx / len;
+  if (ny > 0) { nx = -nx; ny = -ny; } // always bow northwards
+  const c = L.point((a.x + b.x) / 2 + nx * len * 0.2, (a.y + b.y) / 2 + ny * len * 0.2);
+  const pts = [];
+  for (let i = 0; i <= 48; i++) {
+    const t = i / 48, u = 1 - t;
+    pts.push(crs.pointToLatLng(L.point(u * u * a.x + 2 * u * t * c.x + t * t * b.x, u * u * a.y + 2 * u * t * c.y + t * t * b.y), 0));
+  }
+  return pts;
+}
+
+function drawLines(destinations) {
+  lineLayer.clearLayers();
+  const home = store.home;
+  if (!home || !linesEnabled()) return;
+  for (const d of destinations) {
+    const pts = arc([home.lat, home.lon], [d.lat, d.lon]);
+    if (!pts) continue;
+    L.polyline(pts, {
+      renderer,
+      color: d.color,
+      weight: 2.2,
+      opacity: 0.9,
+      dashArray: '0.5 7',
+      lineCap: 'round',
+      interactive: false,
+    }).addTo(lineLayer);
+  }
+}
+
 function drawCities() {
   cityLayer.clearLayers();
-  const stroke = cssVar('--surface');
-  const dots = [];
+  markerLayer.clearLayers();
+  const destinations = [];
+  const home = store.home;
+  const citiesByCountry = new Set();
+
   for (const city of store.cities()) {
     if (withPerson && !withPerson.cities.has(city.key)) continue;
+    citiesByCountry.add(city.country);
     const color = cityColor(city.country, city.lon);
     const shape = shapeFor(city.key);
     if (shape && shapeOnScreenPx(shape.bounds) >= MIN_SHAPE_PX) {
@@ -99,20 +182,26 @@ function drawCities() {
         renderer,
         style: { color, weight: 1, opacity: 1, fillColor: color, fillOpacity: 0.92 },
       }).on('click', () => openCity(city.key)).addTo(cityLayer);
-    } else {
-      dots.push([city, color]);
     }
+    L.marker([city.lat, city.lon], { icon: ballPinIcon(color), title: city.name, riseOnHover: true })
+      .on('click', () => openCity(city.key)).addTo(markerLayer);
+    const isHomeCity = home && home.type === 'city' && Math.abs(home.lat - city.lat) < 0.05 && Math.abs(home.lon - city.lon) < 0.05;
+    if (!isHomeCity) destinations.push({ lat: city.lat, lon: city.lon, color });
   }
-  // Dots go on top of any outlines.
-  for (const [city, color] of dots) {
-    L.circleMarker([city.lat, city.lon], {
-      renderer,
-      radius: cityRadius(),
-      color: stroke,
-      weight: 1.5,
-      fillColor: color,
-      fillOpacity: 1,
-    }).on('click', () => openCity(city.key)).addTo(cityLayer);
+
+  // Countries you've been to without any cities saved get a line to their middle.
+  const codes = withPerson ? [...withPerson.countries] : store.visitedCodes();
+  for (const code of codes) {
+    if (citiesByCountry.has(code) || (home && home.country === code)) continue;
+    const info = countryInfo(code);
+    if (info && Number.isFinite(info.lat)) destinations.push({ lat: info.lat, lon: info.lon, color: countryColor(code) });
+  }
+  drawLines(destinations);
+
+  if (home) {
+    L.marker([home.lat, home.lon], { icon: homePinIcon(), title: `Home: ${home.name}`, zIndexOffset: 1000 })
+      .on('click', () => (home.type === 'country' ? openCountry(home.country) : toast(`Home: ${homeLabel(home)}`)))
+      .addTo(markerLayer);
   }
 }
 map.on('zoomend', () => drawCities());
@@ -226,6 +315,7 @@ function renderCountrySheet() {
     `<li class="chip"><span>${esc(c.name)}</span><button data-key="${esc(c.key)}" aria-label="Remove ${esc(c.name)}">✕</button></li>`
   ).join('');
   $('country-add-city').textContent = `+ Add a city in ${countryName(code)}`;
+  renderHomeButton($('country-home'), store.home && store.home.type === 'country' && store.home.country === code);
 
   const visits = $('country-visits');
   visits.style.setProperty('--chip', countryColor(code));
@@ -286,6 +376,8 @@ function openCity(key) {
   $('city-name').textContent = c.name;
   $('city-sub').textContent = `City in ${countryName(c.country)}`;
   $('city-country').textContent = `See ${countryName(c.country)}`;
+  const h = store.home;
+  renderHomeButton($('city-home'), h && h.type === 'city' && h.country === c.country && Math.abs(h.lat - c.lat) < 0.05 && Math.abs(h.lon - c.lon) < 0.05);
   const visits = $('city-visits');
   visits.style.setProperty('--chip', cityColor(c.country, c.lon));
   renderVisitCards(visits, store.visitsFor(cityPlace(key)).map(v => ({ ...v, place: cityPlace(key) })));
@@ -325,7 +417,7 @@ function renderThemeChoice() {
 document.querySelectorAll('[data-theme-choice]').forEach(b => {
   b.addEventListener('click', () => setPreference(b.dataset.themeChoice));
 });
-$('settings-btn').addEventListener('click', () => { renderThemeChoice(); renderLastBackup(); openSheet('settings'); });
+$('settings-btn').addEventListener('click', () => { renderThemeChoice(); renderLastBackup(); renderHomeSettings(); openSheet('settings'); });
 
 /* ---------------- Visits ---------------- */
 
@@ -612,20 +704,76 @@ $('restore-confirm').addEventListener('click', async () => {
   closeSheet('restore');
 });
 
+/* ---------------- Home ---------------- */
+
+function renderHomeButton(btn, isHome) {
+  btn.textContent = isHome ? '🏠 This is your home' : '🏠 Set as home';
+  btn.classList.toggle('is-home', Boolean(isHome));
+  btn.disabled = Boolean(isHome);
+}
+
+// "Kyoto, Japan", but just "Singapore" when the city and country share a name.
+function homeLabel(h) {
+  if (h.type !== 'city' || h.name === countryName(h.country)) return h.name;
+  return `${h.name}, ${countryName(h.country)}`;
+}
+
+function setHome(place) {
+  const snap = store.snapshot();
+  store.setHome(place);
+  toast(`Home set to ${homeLabel(place)}`, snap);
+}
+
+function homeFromCountry(code) {
+  const info = countryInfo(code);
+  return { type: 'country', name: countryName(code), country: code, lat: info?.lat ?? 0, lon: info?.lon ?? 0 };
+}
+
+$('country-home').addEventListener('click', () => {
+  if (!currentCountry) return;
+  setHome(homeFromCountry(currentCountry));
+  renderCountrySheet();
+});
+$('city-home').addEventListener('click', () => {
+  const c = store.data.cities[currentCity];
+  if (!c) return;
+  setHome({ type: 'city', name: c.name, country: c.country, lat: c.lat, lon: c.lon });
+  openCity(currentCity);
+});
+
+function renderHomeSettings() {
+  const h = store.home;
+  $('home-current').textContent = h
+    ? `${flagFor(h.country)} ${homeLabel(h)}`
+    : 'Not set yet. Lines to the places you\'ve been start from here.';
+  $('home-set').textContent = h ? 'Change home' : 'Set your home';
+  $('lines-toggle').checked = linesEnabled();
+  $('lines-toggle').disabled = !h;
+}
+$('home-set').addEventListener('click', () => { closeSheet('settings'); openSearch({ mode: 'home' }); });
+$('lines-toggle').addEventListener('change', e => {
+  try { localStorage.setItem(LINES_KEY, e.target.checked ? 'on' : 'off'); } catch (err) {}
+  drawCities();
+});
+
 /* ---------------- Search ---------------- */
 
 let searchCountry = null;
+let searchMode = 'add';     // 'add' or 'home'
 let lastResults = [];
 let onlineResults = null;   // null = not searched online for this query
 let onlineState = 'idle';   // idle | loading | error
 
-function openSearch({ country = null } = {}) {
+function openSearch({ country = null, mode = 'add' } = {}) {
   searchCountry = country;
+  searchMode = mode;
   $('search-input').value = '';
   onlineResults = null; onlineState = 'idle';
-  $('search-filter').hidden = !country;
-  if (country) $('search-filter-label').textContent = `${flagFor(country)} In ${countryName(country)}`;
-  $('search-input').placeholder = country ? `Search cities in ${countryName(country)}` : 'Search countries or cities';
+  $('search-filter').hidden = !country && mode !== 'home';
+  if (mode === 'home') $('search-filter-label').textContent = '🏠 Choose your home city or country';
+  else if (country) $('search-filter-label').textContent = `${flagFor(country)} In ${countryName(country)}`;
+  $('search-input').placeholder = mode === 'home' ? 'Search your home city or country'
+    : country ? `Search cities in ${countryName(country)}` : 'Search countries or cities';
   $('search-panel').hidden = false;
   history.pushState({ search: true }, '');
   setTimeout(() => $('search-input').focus(), 50);
@@ -644,6 +792,13 @@ function closeSearch(fromHistory = false) {
 window.addEventListener('popstate', () => closeSearch(true));
 
 function isAdded(r) {
+  if (searchMode === 'home') {
+    const h = store.home;
+    if (!h) return false;
+    return r.type === 'country'
+      ? h.type === 'country' && h.country === r.code
+      : h.type === 'city' && h.country === r.country && Math.abs(h.lat - r.lat) < 0.05 && Math.abs(h.lon - r.lon) < 0.05;
+  }
   return r.type === 'country' ? store.isVisited(r.code) : store.hasCity(r);
 }
 
@@ -662,7 +817,7 @@ function resultRow(r, i, source) {
   return `<li><button class="result${added ? ' is-visited' : ''}" data-i="${i}" data-src="${source}">
     <span class="flag" aria-hidden="true">${flagFor(code)}</span>
     <span class="text"><span class="name">${esc(r.name)}</span><span class="meta">${esc(meta)}</span></span>
-    <span class="state" aria-label="${added ? 'Visited' : 'Add'}">${added ? '✓' : '+'}</span>
+    <span class="state" aria-label="${searchMode === 'home' ? (added ? 'Your home' : 'Set as home') : added ? 'Visited' : 'Add'}">${searchMode === 'home' ? '🏠' : added ? '✓' : '+'}</span>
   </button></li>`;
 }
 
@@ -724,6 +879,11 @@ $('search-results').addEventListener('click', e => {
   if (!btn) return;
   const r = (btn.dataset.src === 'online' ? onlineResults : lastResults)[+btn.dataset.i];
   if (!r) return;
+  if (searchMode === 'home') {
+    setHome(r.type === 'country' ? homeFromCountry(r.code) : { type: 'city', name: r.name, country: r.country, lat: r.lat, lon: r.lon });
+    closeSearch();
+    return;
+  }
   const snap = store.snapshot();
   if (r.type === 'country') {
     if (store.isVisited(r.code)) {
@@ -745,6 +905,7 @@ $('search-results').addEventListener('click', e => {
 $('search-back').addEventListener('click', () => closeSearch());
 $('search-filter-clear').addEventListener('click', () => {
   searchCountry = null;
+  searchMode = 'add';
   $('search-filter').hidden = true;
   $('search-input').placeholder = 'Search countries or cities';
   onlineResults = null;
