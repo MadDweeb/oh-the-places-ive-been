@@ -1,6 +1,11 @@
 // City outlines from OpenStreetMap (Nominatim), fetched once per city and kept
 // on the phone. Places without an outline (many towns and villages are just a
 // point in OpenStreetMap) are remembered too, so we don't keep asking.
+//
+// Many coastal cities' official boundaries reach out to sea (Da Nang's even
+// takes in the Paracel Islands), so each outline is trimmed to its country's
+// land before drawing. The untrimmed outline is what's saved, so the trim can
+// change later without fetching again.
 
 import { tx } from './db.js';
 import { fold } from './places.js';
@@ -13,13 +18,54 @@ const queued = new Set();
 const queue = [];
 let running = false;
 let onShape = () => {};
+let landFor = () => null;
 
-/** Load everything saved so far. Call once at start. */
-export async function initShapes(callback) {
+/**
+ * Load everything saved so far. Call once at start, after the countries.
+ * land(countryCode) returns that country's GeoJSON geometry, used to trim outlines.
+ */
+export async function initShapes(callback, land) {
   onShape = callback;
+  if (land) landFor = land;
   const all = await tx('shapes', 'readonly', s => s.getAll());
-  for (const rec of all) cache.set(rec.key, rec.geometry ? withBounds(rec.geometry) : null);
+  for (const rec of all) cache.set(rec.key, prepare(rec.key, rec.geometry));
   return all.length;
+}
+
+const countryOf = key => key.split(':')[0];
+
+function prepare(key, geometry) {
+  if (!geometry) return null;
+  const trimmed = trimToLand(geometry, landFor(countryOf(key)));
+  return trimmed ? withBounds(trimmed) : null;
+}
+
+const bbox = ring => {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const [x, y] of ring) {
+    if (x < minX) minX = x; if (x > maxX) maxX = x;
+    if (y < minY) minY = y; if (y > maxY) maxY = y;
+  }
+  return [minX, minY, maxX, maxY];
+};
+const overlaps = (a, b) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
+
+/** The part of a city outline that's on land. Null if none of it is. */
+function trimToLand(geometry, land) {
+  const pc = globalThis.polygonClipping;
+  if (!land || !pc) return geometry;
+  const city = polygons(geometry);
+  const box = bbox(city.flatMap(p => p[0]));
+  // Only the country's pieces near the city (keeps big countries fast).
+  const near = polygons(land).filter(p => overlaps(bbox(p[0]), box));
+  if (!near.length) return null;
+  try {
+    const out = pc.intersection(city, near);
+    if (!out.length) return null;
+    return out.length === 1 ? { type: 'Polygon', coordinates: out[0] } : { type: 'MultiPolygon', coordinates: out };
+  } catch (e) {
+    return geometry; // odd shape the trimmer can't handle: draw it as is
+  }
 }
 
 export const shapeFor = key => cache.get(key) || null;
@@ -102,9 +148,10 @@ async function run() {
     try {
       const geometry = await fetchOutline(city);
       await tx('shapes', 'readwrite', s => s.put({ key: city.key, geometry, fetchedAt: Date.now() }));
-      cache.set(city.key, geometry ? withBounds(geometry) : null);
+      const shape = prepare(city.key, geometry);
+      cache.set(city.key, shape);
       queued.delete(city.key);
-      if (geometry) onShape(city.key);
+      if (shape) onShape(city.key);
     } catch (e) {
       // Offline or the service is busy: try again later.
       queued.delete(city.key);

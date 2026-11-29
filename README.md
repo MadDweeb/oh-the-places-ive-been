@@ -10,7 +10,7 @@ A personal travel map for your phone. Countries you've visited light up on a wor
 
 ## How it works
 
-- Plain HTML, CSS and JavaScript with no build step. The map uses [Leaflet](https://leafletjs.com/) and country borders from [Natural Earth](https://www.naturalearthdata.com/) (public domain).
+- Plain HTML, CSS and JavaScript with no build step. The map uses [Leaflet](https://leafletjs.com/) and country borders from [Natural Earth](https://www.naturalearthdata.com/) (public domain). City outlines are trimmed to the coastline with [polygon-clipping](https://github.com/mfogel/polygon-clipping) (MIT).
 - **Adding places:** tap a country on the map, use the search bar (countries and about 56,000 cities, offline), or import a list from Settings. "Search online" looks up smaller towns through OpenStreetMap, and only runs when you tap it.
 - Cities are filled in with their real outline (from OpenStreetMap, fetched once per city and saved in IndexedDB) in a darker shade of their country's colour once you zoom in far enough to see them. Zoomed out, or for places without an outline, they show as dots. Adding a city also marks its country.
 - **Visits:** each country or city can have visits with dates, notes and photos. Photos are shrunk (longest side 1600px) and kept in the phone's IndexedDB; everything else is in localStorage.

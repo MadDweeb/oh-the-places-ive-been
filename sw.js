@@ -1,7 +1,7 @@
 // Offline support. Online, every request goes to the network first so a new
 // version shows up straight away; offline (or on a very slow connection) the
 // cached copy is used. Bump VERSION whenever files change.
-const VERSION = 'v8';
+const VERSION = 'v9';
 const CACHE = `otpib-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const FILES = [
@@ -25,6 +25,7 @@ const FILES = [
   'vendor/leaflet/leaflet.js',
   'vendor/leaflet/leaflet.css',
   'vendor/topojson-client.min.js',
+  'vendor/polygon-clipping/polygon-clipping.umd.min.js',
   'icons/icon.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',
