@@ -5,6 +5,7 @@
 //   visit-editor.js       adding and editing a visit
 //   search.js             searching for places to add (or your home)
 //   people-sheet.js       the travel-partner filter
+//   list-sheet.js         the list of your places
 //   settings-sheet.js     theme, home, import, backup and restore
 //   import-sheet.js       importing a list of places
 // The data itself is in store.js (localStorage) and IndexedDB (photos.js, shapes.js).
@@ -25,6 +26,7 @@ import { openCountry, renderCountrySheet, countryCardState } from './country-she
 import { openCity, refreshCitySheet, cityCardState } from './city-sheet.js';
 import { editingPhotoIds } from './visit-editor.js';
 import './people-sheet.js';
+import { refreshList } from './list-sheet.js';
 import './settings-sheet.js';
 
 function redrawMap() {
@@ -72,8 +74,9 @@ store.subscribe(() => {
   renderStats();
   if (isSheetOpen('country')) renderCountrySheet();
   refreshCitySheet();
+  refreshList();
 });
-onFilterChange(() => { redrawMap(); renderStats(); });
+onFilterChange(() => { redrawMap(); renderStats(); refreshList(); });
 onThemeChange(redrawMap);
 
 window.addEventListener('online', () => ensureShapes(store.cities()).catch(() => {}));

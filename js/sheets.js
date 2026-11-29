@@ -4,7 +4,7 @@
 import { $ } from './dom.js';
 import { registerLayer } from './layers.js';
 
-const SHEETS = ['country', 'city', 'settings', 'import', 'visit', 'restore', 'people'];
+const SHEETS = ['country', 'city', 'settings', 'import', 'visit', 'restore', 'people', 'list'];
 const hooks = {}; // name -> { onClose, dismiss }
 
 /**
