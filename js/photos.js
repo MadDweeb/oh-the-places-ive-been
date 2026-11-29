@@ -51,10 +51,6 @@ export function deletePhotos(ids) {
   return tx('readwrite', s => ids.forEach(id => s.delete(id)));
 }
 
-export function clearPhotos() {
-  return tx('readwrite', s => s.clear());
-}
-
 /* ---------- Object URLs for <img>, cached so lists don't flicker ---------- */
 
 const urlCache = new Map(); // `${id}:${kind}` -> url

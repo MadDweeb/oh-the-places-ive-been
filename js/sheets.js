@@ -2,6 +2,7 @@
 // Each sheet is a #<name>-sheet with a #<name>-backdrop and a #<name>-close button.
 
 import { $ } from './dom.js';
+import { registerLayer } from './layers.js';
 
 const SHEETS = ['country', 'city', 'settings', 'import', 'visit', 'restore', 'people'];
 const hooks = {}; // name -> { onClose, dismiss }
@@ -9,7 +10,9 @@ const hooks = {}; // name -> { onClose, dismiss }
 /**
  * Optional per-sheet behaviour.
  * onClose: runs whenever the sheet closes.
- * dismiss: what the Close button and the backdrop do (default: close the sheet).
+ * dismiss: what the Close button, the backdrop and the back button do (default: close the sheet).
+ * back: what the back button does, if different from dismiss.
+ * modal: false while the sheet leaves the map usable (default true).
  */
 export function configureSheet(name, opts) { hooks[name] = { ...hooks[name], ...opts }; }
 
@@ -28,11 +31,17 @@ export function closeSheet(name) {
 }
 
 export const closeOtherSheets = name => SHEETS.forEach(n => { if (n !== name) closeSheet(n); });
-export const closeAllSheets = () => SHEETS.forEach(closeSheet);
 
 const dismiss = name => (hooks[name]?.dismiss ? hooks[name].dismiss() : closeSheet(name));
 
 SHEETS.forEach(n => {
   $(n + '-backdrop').addEventListener('click', () => { if (n !== 'country') dismiss(n); });
   $(n + '-close').addEventListener('click', () => dismiss(n));
+  registerLayer({
+    el: $(n + '-sheet'),
+    isOpen: () => isSheetOpen(n),
+    back: () => (hooks[n]?.back ? hooks[n].back() : dismiss(n)),
+    modal: () => hooks[n]?.modal?.() ?? true,
+    z: n === 'country' ? 5 : 10,
+  });
 });

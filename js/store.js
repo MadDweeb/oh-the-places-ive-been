@@ -188,7 +188,7 @@ export const store = {
 
   /** Replace everything (used by restore from backup). */
   replaceAll(newData) {
-    data = { version: 1, countries: {}, cities: {}, visits: {}, ...newData };
+    data = { version: 1, ...newData, countries: newData.countries || {}, cities: newData.cities || {}, visits: newData.visits || {} };
     write();
   },
 

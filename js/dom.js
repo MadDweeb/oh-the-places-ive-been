@@ -7,6 +7,12 @@ export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<':
 /** "1 city", "3 cities". */
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
+/** Today on this phone as "2024-03-12" (toISOString would give the UTC date, a day off in much of the world). */
+export function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 const fmtDay = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 const parseDay = d => { const [y, m, day] = d.split('-').map(Number); return new Date(y, m - 1, day); };
 

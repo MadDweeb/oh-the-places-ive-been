@@ -39,7 +39,15 @@ function oklabToHex([L, a, b]) {
 /** Color at position t (0..1) between two hex colors, optionally darkened.
  *  Blends in OKLCH along the shorter hue path, so the middle keeps its colour
  *  (blue -> violet -> pink -> coral) instead of fading to grey. */
+const memo = new Map();
 export function gradientAt(hexA, hexB, t, darken = 0) {
+  const k = `${hexA}|${hexB}|${t}|${darken}`;
+  let hex = memo.get(k);
+  if (!hex) { hex = blend(hexA, hexB, t, darken); memo.set(k, hex); }
+  return hex;
+}
+
+function blend(hexA, hexB, t, darken) {
   const toLch = ([L, a, b]) => [L, Math.hypot(a, b), Math.atan2(b, a)];
   const [La, Ca, Ha] = toLch(rgbToOklab(hexToRgb(hexA)));
   const [Lb, Cb, Hb] = toLch(rgbToOklab(hexToRgb(hexB)));
@@ -52,6 +60,12 @@ export function gradientAt(hexA, hexB, t, darken = 0) {
   return oklabToHex([L, C * Math.cos(H), C * Math.sin(H)]);
 }
 
+// Reading a CSS variable makes the browser work out styles, and the map asks
+// for the same few hundreds of times per redraw, so they're kept until the
+// theme changes (theme.js calls clearCssVars).
+const vars = new Map();
 export function cssVar(name) {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  if (!vars.has(name)) vars.set(name, getComputedStyle(document.documentElement).getPropertyValue(name).trim());
+  return vars.get(name);
 }
+export const clearCssVars = () => vars.clear();

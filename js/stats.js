@@ -19,5 +19,6 @@ export function renderStats() {
   // Stretch the gradient across the whole track, so the bar reveals more coral as it grows.
   fill.style.setProperty('--fill-bg', pct > 0 ? (100 / pct) * 100 + '%' : '100%');
   $('progress').setAttribute('aria-valuenow', Math.round(pct));
+  $('progress').setAttribute('aria-valuetext', `${counted} of ${TOTAL_COUNTRIES} countries`);
   $('map-hint').classList.toggle('hide', store.visitedCodes().length > 0 || Boolean(filter.person));
 }

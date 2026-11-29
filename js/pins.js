@@ -30,7 +30,12 @@ function shapeOnScreenPx(bounds) {
 
 /* ----- Pins ----- */
 
+const ballIcons = new Map(); // colour -> icon, so redraws reuse them
 function ballPinIcon(color) {
+  if (!ballIcons.has(color)) ballIcons.set(color, makeBallPinIcon(color));
+  return ballIcons.get(color);
+}
+function makeBallPinIcon(color) {
   return L.divIcon({
     className: 'ball-pin',
     iconSize: [22, 34],
@@ -109,26 +114,44 @@ function drawLines(destinations) {
   }
 }
 
-/** Redraw city outlines, pins and lines (after a change, a zoom or a new theme). */
-export function drawCities() {
+/** The cities to draw (all of them, or only those visited with the filtered person). */
+function shownCities() {
+  const only = filter.places;
+  return store.cities().filter(c => !only || only.cities.has(c.key));
+}
+
+/**
+ * City outlines big enough to see at this zoom. Cheap enough to run on every
+ * zoom; pins and lines don't change with zoom, so they're left alone.
+ */
+export function drawShapes() {
+  const had = cityLayer.getLayers().length;
   cityLayer.clearLayers();
+  for (const city of shownCities()) {
+    const shape = shapeFor(city.key);
+    if (!shape || shapeOnScreenPx(shape.bounds) < MIN_SHAPE_PX) continue;
+    const color = cityColor(city.country, city.lon);
+    L.geoJSON(shape.geometry, {
+      renderer,
+      style: { color, weight: 1, opacity: 1, fillColor: color, fillOpacity: 0.92 },
+    }).on('click', () => handlers.city(city.key)).addTo(cityLayer);
+  }
+  // Outlines share a canvas with the lines; keep the lines on top, as they were drawn.
+  if (cityLayer.getLayers().length || had) lineLayer.eachLayer(l => l.bringToFront());
+}
+
+/** Redraw city outlines, pins and lines (after a change or a new theme). */
+export function drawCities() {
+  drawShapes();
   markerLayer.clearLayers();
   const destinations = [];
   const home = store.home;
   const citiesByCountry = new Set();
   const only = filter.places;
 
-  for (const city of store.cities()) {
-    if (only && !only.cities.has(city.key)) continue;
+  for (const city of shownCities()) {
     citiesByCountry.add(city.country);
     const color = cityColor(city.country, city.lon);
-    const shape = shapeFor(city.key);
-    if (shape && shapeOnScreenPx(shape.bounds) >= MIN_SHAPE_PX) {
-      L.geoJSON(shape.geometry, {
-        renderer,
-        style: { color, weight: 1, opacity: 1, fillColor: color, fillOpacity: 0.92 },
-      }).on('click', () => handlers.city(city.key)).addTo(cityLayer);
-    }
     L.marker([city.lat, city.lon], { icon: ballPinIcon(color), title: city.name, riseOnHover: true })
       .on('click', () => handlers.city(city.key)).addTo(markerLayer);
     if (!isHomeCity(city)) destinations.push({ lat: city.lat, lon: city.lon, color });
@@ -149,4 +172,4 @@ export function drawCities() {
       .addTo(markerLayer);
   }
 }
-map.on('zoomend', () => drawCities());
+map.on('zoomend', drawShapes);

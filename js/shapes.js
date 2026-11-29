@@ -15,6 +15,9 @@ const RETRY_NONE_AFTER_MS = 30 * 24 * 3600 * 1000; // look again for missing out
 const GAP_MS = 1100;                                 // Nominatim allows one request per second
 
 const cache = new Map();   // key -> { geometry, bounds } | null (no outline)
+const saved = new Map();   // key -> { fetchedAt, found }: what's in the database
+let ready;                   // resolves once initShapes has loaded what's saved
+const loaded = new Promise(resolve => { ready = resolve; });
 const queued = new Set();
 const queue = [];
 let running = false;
@@ -28,9 +31,16 @@ let landFor = () => null;
 export async function initShapes(callback, land) {
   onShape = callback;
   if (land) landFor = land;
-  const all = await tx('shapes', 'readonly', s => s.getAll());
-  for (const rec of all) cache.set(rec.key, prepare(rec.key, rec.geometry));
-  return all.length;
+  try {
+    const all = await tx('shapes', 'readonly', s => s.getAll());
+    for (const rec of all) {
+      cache.set(rec.key, prepare(rec.key, rec.geometry));
+      saved.set(rec.key, { fetchedAt: rec.fetchedAt, found: Boolean(rec.geometry) });
+    }
+    return all.length;
+  } finally {
+    ready();
+  }
 }
 
 const countryOf = key => key.split(':')[0];
@@ -95,10 +105,10 @@ async function fetchOutline(city) {
 
 /** Make sure we have (or are fetching) the outline for each city. */
 export async function ensureShapes(cities) {
-  const saved = new Map((await tx('shapes', 'readonly', s => s.getAll())).map(r => [r.key, r]));
+  await loaded; // what's saved is kept in memory, so this doesn't read the database each time
   for (const c of cities) {
     const rec = saved.get(c.key);
-    if (rec && (rec.geometry || Date.now() - rec.fetchedAt < RETRY_NONE_AFTER_MS)) continue;
+    if (rec && (rec.found || Date.now() - rec.fetchedAt < RETRY_NONE_AFTER_MS)) continue;
     if (queued.has(c.key)) continue;
     queued.add(c.key);
     queue.push(c);
@@ -113,7 +123,9 @@ async function run() {
     const city = queue.shift();
     try {
       const geometry = await fetchOutline(city);
-      await tx('shapes', 'readwrite', s => s.put({ key: city.key, geometry, fetchedAt: Date.now() }));
+      const rec = { key: city.key, geometry, fetchedAt: Date.now() };
+      await tx('shapes', 'readwrite', s => s.put(rec));
+      saved.set(city.key, { fetchedAt: rec.fetchedAt, found: Boolean(geometry) });
       const shape = prepare(city.key, geometry);
       cache.set(city.key, shape);
       queued.delete(city.key);

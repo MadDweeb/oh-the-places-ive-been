@@ -15,17 +15,15 @@ import { cleanUpPhotos } from './photos.js';
 import { onThemeChange } from './theme.js';
 import { initShapes, ensureShapes } from './shapes.js';
 import { map, loadCountries, countryGeometry, onMapTap, restyleCountries } from './map.js';
-import { drawCities, onPinTap } from './pins.js';
+import { drawCities, drawShapes, onPinTap } from './pins.js';
 import { filter, refreshFilter, setPersonFilter, onFilterChange } from './filter.js';
 import { renderStats } from './stats.js';
 import { toast } from './toast.js';
 import { homeLabel } from './home.js';
-import { closeAllSheets, closeSheet, isSheetOpen } from './sheets.js';
+import { closeSheet, isSheetOpen } from './sheets.js';
 import { openCountry, renderCountrySheet, countryCardState } from './country-sheet.js';
 import { openCity, refreshCitySheet } from './city-sheet.js';
 import { editingPhotoIds } from './visit-editor.js';
-import { isSearchOpen, closeSearch } from './search.js';
-import { isLightboxOpen, closeLightbox } from './lightbox.js';
 import './people-sheet.js';
 import './settings-sheet.js';
 
@@ -48,7 +46,7 @@ loadCountries()
   .then(() => {
     redrawMap();
     // City outlines: draw the saved ones, then fetch any that are missing.
-    initShapes(() => drawCities(), countryGeometry)
+    initShapes(() => drawShapes(), countryGeometry)
       .then(() => { drawCities(); ensureShapes(store.cities()); })
       .catch(() => {});
   })
@@ -68,13 +66,6 @@ store.subscribe(() => {
 });
 onFilterChange(() => { redrawMap(); renderStats(); });
 onThemeChange(redrawMap);
-
-document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape') return;
-  if (isLightboxOpen()) closeLightbox();
-  else if (isSearchOpen()) closeSearch();
-  else closeAllSheets();
-});
 
 window.addEventListener('online', () => ensureShapes(store.cities()).catch(() => {}));
 renderStats();

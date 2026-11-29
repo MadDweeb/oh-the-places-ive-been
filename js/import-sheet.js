@@ -37,22 +37,25 @@ function updateAddButton() {
 
 $('import-file').addEventListener('change', async e => {
   const file = e.target.files[0];
-  if (!file) return;
-  $('import-text').value = await file.text();
   e.target.value = '';
+  if (!file) return;
+  try { $('import-text').value = await file.text(); } catch (err) { toast("Couldn't read that file"); }
 });
 $('import-check').addEventListener('click', async () => {
   const text = $('import-text').value;
   if (!text.trim()) { $('import-text').focus(); return; }
-  $('import-check').textContent = 'Checking…';
+  const btn = $('import-check');
+  btn.textContent = 'Checking…';
+  btn.disabled = true; // a second tap would check the list twice
   try {
     matches = await resolveList(text);
   } catch (err) {
-    $('import-check').textContent = 'Check list';
     toast("Couldn't load the cities list. Try again when you're online.");
     return;
+  } finally {
+    btn.textContent = 'Check list';
+    btn.disabled = false;
   }
-  $('import-check').textContent = 'Check list';
   $('import-review').innerHTML = matches.map(reviewRow).join('');
   updateAddButton();
   showStep('review');

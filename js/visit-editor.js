@@ -1,6 +1,6 @@
 // Adding and editing a visit: where, dates, who with, notes and photos.
 
-import { $, esc } from './dom.js';
+import { $, esc, today } from './dom.js';
 import { store, cityKey, countryPlace, cityPlace } from './store.js';
 import { flagFor } from './countries.js';
 import { countryName, loadCities, searchLocal } from './places.js';
@@ -34,7 +34,6 @@ function placeLabel(place) {
  */
 export function openVisitEditor(place, id, { back } = {}) {
   const existing = id ? store.visitsFor(place).find(v => v.id === id) : null;
-  const today = new Date().toISOString().slice(0, 10);
   editing = {
     place,
     target: place,
@@ -44,7 +43,7 @@ export function openVisitEditor(place, id, { back } = {}) {
     back,
     visit: existing
       ? { ...existing, photos: [...existing.photos] }
-      : { id: 'v' + Date.now().toString(36), start: today, end: '', note: '', photos: [], with: filter.person ? [filter.person] : [] },
+      : { id: 'v' + Date.now().toString(36), start: today(), end: '', note: '', photos: [], with: filter.person ? [filter.person] : [] },
   };
   editing.visit.with = [...(editing.visit.with || [])];
   $('visit-title').textContent = existing ? 'Edit visit' : 'New visit';
@@ -54,6 +53,7 @@ export function openVisitEditor(place, id, { back } = {}) {
   renderWhere();
   $('visit-start').value = editing.visit.start;
   $('visit-end').value = editing.visit.end;
+  $('visit-end').min = editing.visit.start; // not the last visit's
   $('visit-note').value = editing.visit.note;
   $('visit-delete').hidden = !existing;
   $('visit-with-input').value = '';

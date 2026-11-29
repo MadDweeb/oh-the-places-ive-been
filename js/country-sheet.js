@@ -21,6 +21,10 @@ let current = null;   // country code
 export const countryCardState = () => state;
 
 configureSheet('country', {
+  // Back folds the full card down to the peek, then puts it away.
+  back: () => setCountryState(state === 'open' ? 'peek' : 'closed'),
+  // While it only peeks, the map stays in use.
+  modal: () => state === 'open',
   onClose() {
     state = 'closed';
     sheet.classList.remove('peek', 'dragging');
@@ -58,6 +62,8 @@ export function setCountryState(next) {
   $('country-backdrop').hidden = next !== 'open';
   $('country-expand').setAttribute('aria-expanded', String(next === 'open'));
   if (next === 'peek') sheet.scrollTop = 0;
+  // Buttons hidden below the screen while peeking shouldn't be reachable by keyboard or screen reader.
+  for (const el of sheet.children) if (!el.matches('.sheet-handle, .country-head')) el.inert = next === 'peek';
   sheet.style.transform = next === 'open' ? 'translateY(0)' : `translateY(${peekOffset()}px)`;
 }
 

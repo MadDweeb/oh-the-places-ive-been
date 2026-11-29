@@ -116,7 +116,7 @@ export function focusCountry(code, coveredPx) {
     paddingTopLeft: [20, top],
     paddingBottomRight: [20, bottom],
     maxZoom: 9,
-    animate: true,
+    animate: !matchMedia('(prefers-reduced-motion: reduce)').matches,
   });
 }
 

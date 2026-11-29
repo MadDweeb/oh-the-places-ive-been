@@ -5,6 +5,7 @@ import { store, cityKey } from './store.js';
 import { COUNTED_COUNTRIES, flagFor } from './countries.js';
 import { countryName, loadCities, searchLocal, searchOnline } from './places.js';
 import { toast } from './toast.js';
+import { registerLayer } from './layers.js';
 import { setHome, homeFromCountry, homeFromCity, isHomeCity, isHomeCountry } from './home.js';
 
 let searchCountry = null;
@@ -27,7 +28,6 @@ export function openSearch({ country = null, mode = 'add' } = {}) {
   $('search-input').placeholder = mode === 'home' ? 'Search your home city or country'
     : country ? `Search cities in ${countryName(country)}` : 'Search countries or cities';
   $('search-panel').hidden = false;
-  history.pushState({ search: true }, '');
   setTimeout(() => $('search-input').focus(), 50);
   runSearch();
   loadCities().then(runSearch).catch(() => {
@@ -35,13 +35,10 @@ export function openSearch({ country = null, mode = 'add' } = {}) {
   });
 }
 
-export function closeSearch(fromHistory = false) {
-  if (!isSearchOpen()) return;
+export function closeSearch() {
   $('search-panel').hidden = true;
-  if (!fromHistory && history.state?.search) history.back();
 }
-// The phone's back button closes the search instead of leaving the app.
-window.addEventListener('popstate', () => closeSearch(true));
+registerLayer({ el: $('search-panel'), isOpen: isSearchOpen, back: closeSearch, z: 20 });
 
 function isAdded(r) {
   if (searchMode === 'home') return r.type === 'country' ? isHomeCountry(r.code) : isHomeCity(r);
@@ -70,7 +67,7 @@ function resultRow(r, i, source) {
   return `<li><button class="result${added ? ' is-visited' : ''}" data-i="${i}" data-src="${source}">
     <span class="flag" aria-hidden="true">${flagFor(code)}</span>
     <span class="text"><span class="name">${esc(r.name)}</span><span class="meta">${esc(meta)}</span></span>
-    <span class="state" aria-label="${home ? (added ? 'Your home' : 'Set as home') : added ? 'Visited' : 'Add'}">${home ? '🏠' : added ? '✓' : '+'}</span>
+    <span class="state"><span aria-hidden="true">${home ? '🏠' : added ? '✓' : '+'}</span><span class="sr-only">${home ? (added ? 'Your home' : 'Set as home') : added ? 'Visited, tap to remove' : 'Add'}</span></span>
   </button></li>`;
 }
 

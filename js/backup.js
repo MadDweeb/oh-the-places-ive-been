@@ -1,7 +1,7 @@
 // Backup and restore: one .json file holding your places, visits and photos.
 
 import { store } from './store.js';
-import { getPhoto, putPhoto, clearPhotos } from './photos.js';
+import { getPhoto, putPhoto, cleanUpPhotos } from './photos.js';
 
 const APP = 'oh-the-places-ive-been';
 const LAST_KEY = 'otpib.lastBackup';
@@ -89,11 +89,15 @@ export async function readBackup(file) {
   };
 }
 
-/** Replace everything on this phone with the backup's contents. */
+/**
+ * Replace everything on this phone with the backup's contents. The photos go in
+ * first and the old ones are only removed at the end, so if anything fails
+ * part-way nothing on the phone is lost.
+ */
 export async function restoreBackup(payload) {
-  await clearPhotos();
   for (const p of payload.photos || []) {
     await putPhoto(p.id, base64ToBlob(p.data, p.type || 'image/jpeg'));
   }
   store.replaceAll(payload.data);
+  await cleanUpPhotos(store.usedPhotoIds()).catch(() => {});
 }

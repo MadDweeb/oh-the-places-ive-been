@@ -1,4 +1,6 @@
 // Light / Dark / Match phone.
+import { clearCssVars, cssVar } from './color.js';
+
 const KEY = 'otpib.theme';
 const media = window.matchMedia('(prefers-color-scheme: dark)');
 const listeners = new Set();
@@ -19,8 +21,9 @@ export function isDark() {
 function apply() {
   // Always light or dark (never unset), so the CSS only needs one set of dark colours.
   document.documentElement.dataset.theme = isDark() ? 'dark' : 'light';
+  clearCssVars();
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  if (meta) meta.content = cssVar('--bg');
   listeners.forEach(fn => fn());
 }
 
