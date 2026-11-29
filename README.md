@@ -2,7 +2,7 @@
 
 ## Install on Android
 
-1. Open **https://maddweeb.github.io/oh-the-places-ive-been/** in Chrome.
+1. Open **https://maddweeb.github.io/oh-the-places-weve-been/** in Chrome.
 2. Tap the **⋮** menu, then **Add to Home screen** (or **Install app**).
 3. Open it from your home screen.
 
