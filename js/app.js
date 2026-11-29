@@ -41,10 +41,11 @@ function fitWorld() {
 }
 fitWorld();
 
-// Countries and cities share one canvas (a second canvas on top would swallow
-// taps meant for countries). Cities are drawn last so they sit on top, and the
-// tolerance gives small dots a finger-sized tap area.
-const renderer = L.canvas({ tolerance: 6 });
+// Countries and city outlines share one canvas (a second canvas on top would
+// swallow taps meant for countries). City outlines are drawn last so they sit
+// on top. No extra tap tolerance: at world view it let tiny countries like
+// Andorra steal taps meant for France. Cities are pins, which have their own.
+const renderer = L.canvas();
 const cityLayer = L.layerGroup().addTo(map);
 
 let countryLayer = null;
@@ -222,6 +223,13 @@ function highlightCountry(code) {
   const lyr = code && featuresByCode.get(code);
   if (!lyr) return;
   const geometry = lyr.feature.geometry;
+  // Focus: dim the rest of the world with a sheet that has the country cut out.
+  const WORLD_RING = [[-85, -720], [85, -720], [85, 720], [-85, 720]];
+  const holes = (geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates).map(p => p[0].map(([x, y]) => [y, x]));
+  L.polygon([WORLD_RING, ...holes], {
+    renderer: highlightRenderer, pane: 'highlight', interactive: false, stroke: false,
+    fillColor: cssVar('--dim'), fillOpacity: +cssVar('--dim-opacity') || 0.3, fillRule: 'evenodd',
+  }).addTo(highlightLayer);
   const base = { renderer: highlightRenderer, pane: 'highlight', fill: false, interactive: false, lineJoin: 'round', lineCap: 'round' };
   // A soft halo under a crisp line keeps the border readable on any fill colour.
   L.geoJSON(geometry, { ...base, style: { color: cssVar('--surface'), weight: 6, opacity: 0.85 } }).addTo(highlightLayer);
@@ -243,27 +251,22 @@ function mainBounds(geometry) {
   return best ? L.latLngBounds(best.map(([x, y]) => [y, x])) : null;
 }
 
-// The country sheet covers the lower part of the map, so move the map (only if
-// needed) to show the selected country in the strip that's still visible.
-function showCountryAboveSheet(code) {
+// Zoom so the country's main landmass fills the map between the search bar
+// and the country card at the bottom.
+function focusCountry(code) {
   const lyr = featuresByCode.get(code);
   const bounds = lyr && mainBounds(lyr.feature.geometry);
   if (!bounds) return;
   const mapRect = map.getContainer().getBoundingClientRect();
-  const sheet = $('country-sheet');
-  const sheetTop = window.innerHeight - sheet.offsetHeight; // offsetHeight ignores the slide-up animation
   const bar = $('search-open').getBoundingClientRect();
-  const top = Math.max(8, bar.bottom - mapRect.top + 8);
-  const bottom = Math.max(8, mapRect.bottom - sheetTop + 12);
-  if (mapRect.height - top - bottom < 100) return; // not enough room to be useful
-  const nw = map.latLngToContainerPoint(bounds.getNorthWest());
-  const se = map.latLngToContainerPoint(bounds.getSouthEast());
-  const fits = nw.x >= 0 && se.x <= mapRect.width && nw.y >= top && se.y <= mapRect.height - bottom;
-  if (fits) return;
+  const top = Math.max(12, bar.bottom - mapRect.top + 12);
+  const bottom = Math.max(12, mapRect.bottom - (window.innerHeight - peekHeight()) + 12);
+  if (mapRect.height - top - bottom < 80) return;
   map.fitBounds(bounds, {
-    paddingTopLeft: [16, top],
-    paddingBottomRight: [16, bottom],
-    maxZoom: Math.max(map.getZoom(), 5), // don't dive in on small countries
+    paddingTopLeft: [20, top],
+    paddingBottomRight: [20, bottom],
+    maxZoom: 9,
+    animate: true,
   });
 }
 
@@ -284,7 +287,7 @@ fetch('data/countries.topo.json')
       style: styleFor,
       onEachFeature(feature, lyr) {
         featuresByCode.set(feature.id, lyr);
-        lyr.on('click', () => openCountry(feature.id));
+        lyr.on('click', () => { lastFeatureTap = Date.now(); openCountry(feature.id); });
       },
     }).addTo(map);
     fitWorld();
@@ -346,11 +349,102 @@ function openSheet(name) {
 function closeSheet(name) {
   $(name + '-backdrop').hidden = true;
   $(name + '-sheet').hidden = true;
-  if (name === 'country' && highlightedCode) highlightCountry(null);
+  if (name === 'country') {
+    countryState = 'closed';
+    countrySheet.classList.remove('peek', 'dragging');
+    countrySheet.style.transform = '';
+    if (highlightedCode) highlightCountry(null);
+  }
 }
 SHEETS.forEach(n => {
-  $(n + '-backdrop').addEventListener('click', () => closeSheet(n));
+  if (n !== 'country') $(n + '-backdrop').addEventListener('click', () => closeSheet(n));
   $(n + '-close').addEventListener('click', () => closeSheet(n));
+});
+
+/* ----- Country card: peeks at the bottom, drag (or tap) it up for options ----- */
+
+const countrySheet = $('country-sheet');
+let countryState = 'closed'; // 'closed' | 'peek' | 'open'
+
+// Height of the card's top part: handle, flag, name and visited line.
+function peekHeight() {
+  const head = countrySheet.querySelector('.country-head');
+  const wasHidden = countrySheet.hidden;
+  if (wasHidden) { countrySheet.style.visibility = 'hidden'; countrySheet.hidden = false; }
+  const safe = parseFloat(getComputedStyle(countrySheet).paddingBottom) - 16 || 0;
+  const h = head.offsetTop + head.offsetHeight + 14 + Math.max(0, safe);
+  if (wasHidden) { countrySheet.hidden = true; countrySheet.style.visibility = ''; }
+  return h;
+}
+const peekOffset = () => Math.max(0, countrySheet.offsetHeight - peekHeight());
+
+function setCountryState(state) {
+  if (state === 'closed') { closeSheet('country'); return; }
+  const first = countrySheet.hidden;
+  if (first) {
+    SHEETS.forEach(n => { if (n !== 'country') closeSheet(n); });
+    countrySheet.hidden = false;
+    countrySheet.style.transform = 'translateY(100%)';
+    void countrySheet.offsetHeight; // start the slide from below the screen
+  }
+  countryState = state;
+  countrySheet.classList.toggle('peek', state === 'peek');
+  countrySheet.setAttribute('aria-modal', String(state === 'open'));
+  $('country-backdrop').hidden = state !== 'open';
+  $('country-expand').setAttribute('aria-expanded', String(state === 'open'));
+  if (state === 'peek') countrySheet.scrollTop = 0;
+  countrySheet.style.transform = state === 'open' ? 'translateY(0)' : `translateY(${peekOffset()}px)`;
+}
+
+$('country-backdrop').addEventListener('click', () => setCountryState('peek'));
+$('country-expand').addEventListener('click', e => {
+  e.stopPropagation();
+  setCountryState(countryState === 'open' ? 'peek' : 'open');
+});
+
+// Dragging by the handle or the header.
+let drag = null;
+countrySheet.addEventListener('pointerdown', e => {
+  if (countryState === 'closed' || e.button > 0) return;
+  if (!e.target.closest('.sheet-handle, .country-head') || e.target.closest('button')) return;
+  if (countryState === 'open' && countrySheet.scrollTop > 0) return;
+  const start = countryState === 'open' ? 0 : peekOffset();
+  drag = { id: e.pointerId, y0: e.clientY, start, offset: start, t: performance.now(), lastY: e.clientY, v: 0, moved: false };
+  countrySheet.setPointerCapture(e.pointerId);
+});
+countrySheet.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dy = e.clientY - drag.y0;
+  if (!drag.moved && Math.abs(dy) < 6) return;
+  if (!drag.moved) { drag.moved = true; countrySheet.classList.add('dragging'); }
+  const now = performance.now();
+  drag.v = (e.clientY - drag.lastY) / Math.max(1, now - drag.t); // px per ms, + is down
+  drag.t = now; drag.lastY = e.clientY;
+  drag.offset = Math.min(countrySheet.offsetHeight, Math.max(0, drag.start + dy));
+  countrySheet.style.transform = `translateY(${drag.offset}px)`;
+});
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag;
+  drag = null;
+  countrySheet.classList.remove('dragging');
+  if (!d.moved) { if (countryState === 'peek') setCountryState('open'); return; } // a tap opens it
+  // Settle on the nearest stop, nudged by how fast it was flicked (a drag that
+  // paused before letting go isn't a flick).
+  const v = performance.now() - d.t > 80 ? 0 : d.v;
+  const projected = d.offset + v * 180;
+  const stops = [['open', 0], ['peek', peekOffset()], ['closed', countrySheet.offsetHeight]];
+  const [state] = stops.reduce((best, s) => (Math.abs(s[1] - projected) < Math.abs(best[1] - projected) ? s : best));
+  setCountryState(state);
+}
+countrySheet.addEventListener('pointerup', endDrag);
+countrySheet.addEventListener('pointercancel', endDrag);
+
+// Tapping the sea (not a country, city or pin) puts the card away.
+let lastFeatureTap = 0;
+map.on('click', () => {
+  if (Date.now() - lastFeatureTap < 300) return;
+  if (countryState === 'peek') closeSheet('country');
 });
 
 /* ----- Country ----- */
@@ -383,14 +477,23 @@ function renderCountrySheet() {
   const visits = $('country-visits');
   visits.style.setProperty('--chip', countryColor(code));
   renderVisitCards(visits, store.visitsInCountry(code));
+  // The card's height may have changed; keep just the top part showing.
+  if (countryState === 'peek') countrySheet.style.transform = `translateY(${peekOffset()}px)`;
 }
+window.addEventListener('resize', () => {
+  if (countryState === 'peek') countrySheet.style.transform = `translateY(${peekOffset()}px)`;
+});
 
-function openCountry(code) {
+/**
+ * Show a country. From the map it peeks at the bottom and the map zooms to the
+ * country; coming back from a visit it reopens fully where it was.
+ */
+function openCountry(code, { open = false, focus = !open } = {}) {
   currentCountry = code;
   renderCountrySheet();
-  openSheet('country');
+  setCountryState(open ? 'open' : 'peek');
   highlightCountry(code);
-  showCountryAboveSheet(code);
+  if (focus) focusCountry(code);
 }
 
 $('country-toggle').addEventListener('click', () => {
@@ -416,13 +519,14 @@ $('country-cities').addEventListener('click', e => {
   toast(`Removed ${name}`, snap);
 });
 $('country-add-visit').addEventListener('click', () => {
-  openVisitEditor(countryPlace(currentCountry), null, { back: () => openCountry(currentCountry) });
+  const code = currentCountry;
+  openVisitEditor(countryPlace(code), null, { back: () => openCountry(code, { open: true }) });
 });
 $('country-visits').addEventListener('click', e => {
   const card = e.target.closest('.visit-card');
   if (!card) return;
   const code = currentCountry;
-  openVisitEditor(card.dataset.place, card.dataset.id, { back: () => openCountry(code) });
+  openVisitEditor(card.dataset.place, card.dataset.id, { back: () => openCountry(code, { open: true }) });
 });
 $('country-add-city').addEventListener('click', () => {
   const code = currentCountry;

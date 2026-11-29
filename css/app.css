@@ -13,6 +13,8 @@
   --border: #c9bba3;
   --track: #e7dfd1;
   --needle: #5b6472;
+  --dim: #1f2a37;             /* dims everything but the focused country */
+  --dim-opacity: .28;
   --shadow: 0 8px 30px rgba(31, 42, 55, .14);
   color-scheme: light;
 }
@@ -30,6 +32,8 @@
     --border: #435069;
     --track: #273246;
     --needle: #c3ccd8;
+    --dim: #000;
+    --dim-opacity: .5;
     --shadow: 0 8px 30px rgba(0, 0, 0, .45);
     color-scheme: dark;
   }
@@ -47,6 +51,8 @@
   --border: #435069;
   --track: #273246;
   --needle: #c3ccd8;
+  --dim: #000;
+  --dim-opacity: .5;
   --shadow: 0 8px 30px rgba(0, 0, 0, .45);
   color-scheme: dark;
 }
@@ -188,6 +194,28 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .sheet h2 { margin: 0; font-size: 1.3rem; }
 .country-head { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+.country-title { flex: 1; min-width: 0; }
+
+/* The country card slides between a small peek and fully open. */
+#country-sheet {
+  animation: none;
+  transition: transform .28s cubic-bezier(.2, .8, .2, 1);
+  will-change: transform;
+}
+#country-sheet.dragging { transition: none; }
+#country-sheet.peek { overflow: hidden; }
+#country-sheet .sheet-handle, #country-sheet .country-head { touch-action: none; cursor: grab; }
+#country-sheet .sheet-handle { width: 48px; height: 5px; }
+.sheet-expand {
+  flex: none;
+  display: grid; place-items: center;
+  width: 40px; height: 40px;
+  border: 0; border-radius: 50%;
+  background: var(--track);
+  color: var(--text);
+}
+.sheet-expand svg { transition: transform .2s; }
+.sheet-expand[aria-expanded="true"] svg { transform: rotate(180deg); }
 .flag { font-size: 2.6rem; line-height: 1; }
 .sub { margin: 4px 0 0; color: var(--muted); font-size: .9rem; }
 
