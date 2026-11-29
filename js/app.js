@@ -290,7 +290,7 @@ fetch('data/countries.topo.json')
     fitWorld();
     redrawMap();
     // City outlines: draw the saved ones, then fetch any that are missing.
-    initShapes(() => drawCities())
+    initShapes(() => drawCities(), code => featuresByCode.get(code)?.feature.geometry)
       .then(() => { drawCities(); ensureShapes(store.cities()); })
       .catch(() => {});
   })
