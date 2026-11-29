@@ -4,6 +4,7 @@ import { saveBackup, readBackup, restoreBackup, lastBackup } from './backup.js';
 import { COUNTED_COUNTRIES, TOTAL_COUNTRIES, flagFor } from './countries.js';
 import { gradientAt, cssVar } from './color.js';
 import { getPreference, setPreference, onThemeChange } from './theme.js';
+import { initShapes, shapeFor, ensureShapes } from './shapes.js';
 import {
   initCountries, countryName, countryInfo, loadCities, searchLocal, searchOnline, resolveList,
 } from './places.js';
@@ -75,22 +76,46 @@ function styleFor(feature) {
 
 const cityRadius = () => Math.max(3.5, Math.min(8, 3 + map.getZoom() * 0.9));
 
+// A city is drawn as its real outline once that outline is big enough on screen
+// to see (and we have one); otherwise as a dot.
+const MIN_SHAPE_PX = 14;
+
+function shapeOnScreenPx(bounds) {
+  const a = map.latLngToContainerPoint(bounds[0]);
+  const b = map.latLngToContainerPoint(bounds[1]);
+  return Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+}
+
 function drawCities() {
   cityLayer.clearLayers();
   const stroke = cssVar('--surface');
+  const dots = [];
   for (const city of store.cities()) {
     if (withPerson && !withPerson.cities.has(city.key)) continue;
+    const color = cityColor(city.country, city.lon);
+    const shape = shapeFor(city.key);
+    if (shape && shapeOnScreenPx(shape.bounds) >= MIN_SHAPE_PX) {
+      L.geoJSON(shape.geometry, {
+        renderer,
+        style: { color, weight: 1, opacity: 1, fillColor: color, fillOpacity: 0.92 },
+      }).on('click', () => openCity(city.key)).addTo(cityLayer);
+    } else {
+      dots.push([city, color]);
+    }
+  }
+  // Dots go on top of any outlines.
+  for (const [city, color] of dots) {
     L.circleMarker([city.lat, city.lon], {
       renderer,
       radius: cityRadius(),
       color: stroke,
       weight: 1.5,
-      fillColor: cityColor(city.country, city.lon),
+      fillColor: color,
       fillOpacity: 1,
     }).on('click', () => openCity(city.key)).addTo(cityLayer);
   }
 }
-map.on('zoomend', () => cityLayer.eachLayer(l => l.setRadius(cityRadius())));
+map.on('zoomend', () => drawCities());
 
 function redrawMap() {
   withPerson = personFilter ? store.placesWith(personFilter) : null;
@@ -101,7 +126,7 @@ function redrawMap() {
 fetch('data/countries.topo.json')
   .then(r => r.json())
   .then(async topo => {
-    const geo = topojson.feature(topo, topo.objects.ne50);
+    const geo = topojson.feature(topo, topo.objects.countries);
     await initCountries(geo.features);
     countryLayer = L.geoJSON(geo, {
       renderer,
@@ -113,6 +138,10 @@ fetch('data/countries.topo.json')
     }).addTo(map);
     fitWorld();
     redrawMap();
+    // City outlines: draw the saved ones, then fetch any that are missing.
+    initShapes(() => drawCities())
+      .then(() => { drawCities(); ensureShapes(store.cities()); })
+      .catch(() => {});
   })
   .catch(() => {
     $('map-hint').textContent = "Couldn't load the map. Check your connection and reopen the app.";
@@ -793,7 +822,10 @@ document.addEventListener('keydown', e => {
   else SHEETS.forEach(closeSheet);
 });
 
+window.addEventListener('online', () => ensureShapes(store.cities()).catch(() => {}));
+
 store.subscribe(() => {
+  ensureShapes(store.cities()).catch(() => {});
   // Drop the filter if that person no longer appears on any visit.
   if (personFilter && !store.people().some(p => p.name === personFilter)) setPersonFilter(null);
   redrawMap();
