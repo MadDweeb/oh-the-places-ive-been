@@ -1,7 +1,7 @@
 // Offline support. Online, every request goes to the network first so a new
 // version shows up straight away; offline (or on a very slow connection) the
 // cached copy is used. Bump VERSION whenever files change.
-const VERSION = 'v10';
+const VERSION = 'v11';
 const CACHE = `otpib-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const FILES = [
