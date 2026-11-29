@@ -14,7 +14,7 @@ import { store } from './store.js';
 import { cleanUpPhotos } from './photos.js';
 import { onThemeChange } from './theme.js';
 import { initShapes, ensureShapes } from './shapes.js';
-import { map, loadCountries, countryGeometry, onMapTap, restyleCountries } from './map.js';
+import { map, loadCountries, countryGeometry, onMapTap, restyleCountries, zoomToWorld } from './map.js';
 import { drawCities, drawShapes, onPinTap } from './pins.js';
 import { filter, refreshFilter, setPersonFilter, onFilterChange } from './filter.js';
 import { renderStats } from './stats.js';
@@ -22,7 +22,7 @@ import { toast } from './toast.js';
 import { homeLabel } from './home.js';
 import { closeSheet, isSheetOpen } from './sheets.js';
 import { openCountry, renderCountrySheet, countryCardState } from './country-sheet.js';
-import { openCity, refreshCitySheet } from './city-sheet.js';
+import { openCity, refreshCitySheet, cityCardState } from './city-sheet.js';
 import { editingPhotoIds } from './visit-editor.js';
 import './people-sheet.js';
 import './settings-sheet.js';
@@ -35,7 +35,16 @@ function redrawMap() {
 
 onMapTap({
   country: code => openCountry(code),
-  sea: () => { if (countryCardState() === 'peek') closeSheet('country'); },
+  // Tapping the sea puts a peeking card away.
+  sea: () => {
+    if (countryCardState() === 'peek') closeSheet('country');
+    if (cityCardState() === 'peek') closeSheet('city');
+  },
+});
+$('zoom-out').addEventListener('click', () => {
+  closeSheet('country');
+  closeSheet('city');
+  zoomToWorld();
 });
 onPinTap({
   city: key => openCity(key),

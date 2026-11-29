@@ -1,11 +1,14 @@
-// The city sheet: a city's visits, and setting it as home or removing it.
+// The city card. Tapping a city zooms to its country (like tapping the country)
+// and shows a small card; drag (or tap) it up for visits and options.
 
 import { $ } from './dom.js';
 import { store, cityPlace } from './store.js';
 import { flagFor } from './countries.js';
 import { countryName } from './places.js';
 import { cityColor } from './palette.js';
-import { openSheet, closeSheet, isSheetOpen } from './sheets.js';
+import { closeSheet, isSheetOpen } from './sheets.js';
+import { createPeekSheet } from './peek-sheet.js';
+import { highlightCountry, focusCountry } from './map.js';
 import { toast } from './toast.js';
 import { renderVisitCards } from './visit-cards.js';
 import { openVisitEditor } from './visit-editor.js';
@@ -13,6 +16,9 @@ import { openCountry } from './country-sheet.js';
 import { setHome, homeFromCity, isHomeCity, renderHomeButton } from './home.js';
 
 let current = null; // city key
+
+const card = createPeekSheet('city', { onClose: () => highlightCountry(null) });
+export const cityCardState = card.state;
 
 function render() {
   const c = store.data.cities[current];
@@ -24,13 +30,21 @@ function render() {
   const visits = $('city-visits');
   visits.style.setProperty('--chip', cityColor(c.country, c.lon));
   renderVisitCards(visits, store.visitsFor(cityPlace(current)).map(v => ({ ...v, place: cityPlace(current) })));
+  card.keepPeekSize(); // the card's height may have changed
 }
 
-export function openCity(key) {
-  if (!store.data.cities[key]) return;
+/**
+ * Show a city. From the map it peeks at the bottom and the map zooms to the
+ * city's country; coming back from a visit it reopens fully where it was.
+ */
+export function openCity(key, { open = false, focus = !open } = {}) {
+  const c = store.data.cities[key];
+  if (!c) return;
   current = key;
   render();
-  openSheet('city');
+  card.setState(open ? 'open' : 'peek');
+  highlightCountry(c.country);
+  if (focus) focusCountry(c.country, card.peekHeight());
 }
 
 /** Keep the open sheet up to date after a change (or close it if the city's gone). */
@@ -39,7 +53,7 @@ export function refreshCitySheet() {
   if (store.data.cities[current]) render(); else closeSheet('city');
 }
 
-const reopen = key => () => openCity(key);
+const reopen = key => () => openCity(key, { open: true });
 
 $('city-add-visit').addEventListener('click', () => {
   openVisitEditor(cityPlace(current), null, { back: reopen(current) });

@@ -27,14 +27,23 @@ map.attributionControl.addAttribution(
 );
 
 const WORLD = [[-56, -168], [80, 190]];
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+let worldZoom = 0;
 // Fit the whole world across the screen width, centred a little north of the
 // equator where most of the land is.
-function fitWorld() {
+function fitWorld(animate = false) {
   map.invalidateSize();
-  const zoom = map.getBoundsZoom(WORLD, false, L.point(8, 8));
-  map.setView([20, 11], zoom, { animate: false });
+  worldZoom = map.getBoundsZoom(WORLD, false, L.point(8, 8));
+  map.setView([20, 11], worldZoom, { animate });
 }
 fitWorld();
+
+/** Back to the whole-world view (the zoom-out button). */
+export const zoomToWorld = () => fitWorld(!reducedMotion());
+
+// The zoom-out button only shows once you've zoomed in.
+const syncZoomOut = () => { $('zoom-out').hidden = map.getZoom() < worldZoom + 0.3; };
+map.on('zoomend', syncZoomOut);
 
 // Countries and city outlines share one canvas (a second canvas on top would
 // swallow taps meant for countries). City outlines are drawn last so they sit
@@ -116,7 +125,7 @@ export function focusCountry(code, coveredPx) {
     paddingTopLeft: [20, top],
     paddingBottomRight: [20, bottom],
     maxZoom: 9,
-    animate: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+    animate: !reducedMotion(),
   });
 }
 
@@ -140,7 +149,7 @@ export function onMapTap({ country, sea }) {
 
 // Tapping the sea (not a country, city or pin) fires straight after a
 // feature's own tap too, so ignore it right after one.
-const noteFeatureTap = () => { lastFeatureTap = Date.now(); };
+export const noteFeatureTap = () => { lastFeatureTap = Date.now(); };
 map.on('click', () => {
   if (Date.now() - lastFeatureTap < 300) return;
   onSeaTap();
@@ -160,6 +169,7 @@ export async function loadCountries() {
     },
   }).addTo(map);
   fitWorld();
+  syncZoomOut();
 }
 
 window.addEventListener('resize', () => map.invalidateSize());

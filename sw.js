@@ -1,7 +1,7 @@
 // Offline support. Online, every request goes to the network first so a new
 // version shows up straight away; offline (or on a very slow connection) the
 // cached copy is used. Bump VERSION whenever files change.
-const VERSION = 'v12';
+const VERSION = 'v13';
 const CACHE = `otpib-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 const FILES = [
@@ -21,9 +21,11 @@ const FILES = [
   'js/geo.js',
   'js/home.js',
   'js/import-sheet.js',
+  'js/layers.js',
   'js/lightbox.js',
   'js/map.js',
   'js/palette.js',
+  'js/peek-sheet.js',
   'js/people-sheet.js',
   'js/photos.js',
   'js/pins.js',
