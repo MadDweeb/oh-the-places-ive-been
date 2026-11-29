@@ -59,8 +59,12 @@ const countryColor = code => gradientAt(cssVar('--grad-a'), cssVar('--grad-b'), 
 // Cities: a darker shade of their country's colour.
 const cityColor = (code, lon) => gradientAt(cssVar('--grad-a'), cssVar('--grad-b'), gradientT(code, lon), 0.17);
 
+// When filtering by a travel partner, only places visited with them are coloured.
+let personFilter = null;      // name or null
+let withPerson = null;        // { countries: Set, cities: Set } for personFilter
+
 function styleFor(feature) {
-  const visited = store.isVisited(feature.id);
+  const visited = withPerson ? withPerson.countries.has(feature.id) : store.isVisited(feature.id);
   return {
     color: cssVar('--border'),
     weight: 0.6,
@@ -75,6 +79,7 @@ function drawCities() {
   cityLayer.clearLayers();
   const stroke = cssVar('--surface');
   for (const city of store.cities()) {
+    if (withPerson && !withPerson.cities.has(city.key)) continue;
     L.circleMarker([city.lat, city.lon], {
       renderer,
       radius: cityRadius(),
@@ -88,6 +93,7 @@ function drawCities() {
 map.on('zoomend', () => cityLayer.eachLayer(l => l.setRadius(cityRadius())));
 
 function redrawMap() {
+  withPerson = personFilter ? store.placesWith(personFilter) : null;
   if (countryLayer) countryLayer.setStyle(styleFor);
   drawCities();
 }
@@ -116,7 +122,9 @@ fetch('data/countries.topo.json')
 /* ---------------- Stats ---------------- */
 
 function renderStats() {
-  const counted = store.visitedCodes().filter(c => COUNTED_COUNTRIES.has(c)).length;
+  const codes = withPerson ? [...withPerson.countries] : store.visitedCodes();
+  const counted = codes.filter(c => COUNTED_COUNTRIES.has(c)).length;
+  $('count-label').textContent = personFilter ? `countries with ${personFilter}` : 'countries';
   const pct = (counted / TOTAL_COUNTRIES) * 100;
   $('visited-count').textContent = counted;
   $('total-count').textContent = TOTAL_COUNTRIES;
@@ -127,7 +135,7 @@ function renderStats() {
   // Stretch the gradient across the whole track, so the bar reveals more coral as it grows.
   fill.style.setProperty('--fill-bg', pct > 0 ? (100 / pct) * 100 + '%' : '100%');
   $('progress').setAttribute('aria-valuenow', Math.round(pct));
-  $('map-hint').classList.toggle('hide', store.visitedCodes().length > 0);
+  $('map-hint').classList.toggle('hide', store.visitedCodes().length > 0 || Boolean(personFilter));
 }
 
 /* ---------------- Toast with undo ---------------- */
@@ -149,7 +157,7 @@ $('toast-undo').addEventListener('click', () => {
 
 /* ---------------- Sheets ---------------- */
 
-const SHEETS = ['country', 'city', 'settings', 'import', 'visit', 'restore'];
+const SHEETS = ['country', 'city', 'settings', 'import', 'visit', 'restore', 'people'];
 function openSheet(name) {
   SHEETS.forEach(n => { if (n !== name) closeSheet(n); });
   $(name + '-backdrop').hidden = false;
@@ -316,6 +324,7 @@ function renderVisitCards(list, visits) {
       : '';
     return `<li><button class="visit-card" data-place="${esc(v.place)}" data-id="${esc(v.id)}">
       <span class="when">${esc(formatRange(v.start, v.end))}${v.cityName ? ` <span class="where">· ${esc(v.cityName)}</span>` : ''}</span>
+      ${v.with && v.with.length ? `<span class="with">with ${esc(v.with.join(', '))}</span>` : ''}
       ${v.note ? `<span class="note">${esc(v.note)}</span>` : ''}
       ${thumbs}
     </button></li>`;
@@ -341,14 +350,18 @@ function openVisitEditor(place, id, { back } = {}) {
     back,
     visit: existing
       ? { ...existing, photos: [...existing.photos] }
-      : { id: 'v' + Date.now().toString(36), start: today, end: '', note: '', photos: [] },
+      : { id: 'v' + Date.now().toString(36), start: today, end: '', note: '', photos: [], with: personFilter ? [personFilter] : [] },
   };
+  editing.visit.with = [...(editing.visit.with || [])];
   $('visit-title').textContent = existing ? 'Edit visit' : 'New visit';
   $('visit-place').textContent = placeLabel(place);
   $('visit-start').value = editing.visit.start;
   $('visit-end').value = editing.visit.end;
   $('visit-note').value = editing.visit.note;
   $('visit-delete').hidden = !existing;
+  $('visit-with-input').value = '';
+  $('people-list').innerHTML = store.people().map(p => `<option value="${esc(p.name)}">`).join('');
+  renderWith();
   renderVisitPhotos();
   openSheet('visit');
 }
@@ -361,6 +374,38 @@ function renderVisitPhotos(pending = 0) {
     </li>`).join('') + '<li><span class="loading"></span></li>'.repeat(pending);
   fillPhotos(grid);
 }
+
+function renderWith() {
+  $('visit-with').innerHTML = editing.visit.with.map((n, i) =>
+    `<li class="chip" style="--chip:${personColor(n)}"><span>${esc(n)}</span><button data-i="${i}" aria-label="Remove ${esc(n)}">✕</button></li>`
+  ).join('');
+}
+function addWithFromInput() {
+  if (!editing) return;
+  const names = $('visit-with-input').value.split(',').map(n => n.trim().replace(/\s+/g, ' ')).filter(Boolean);
+  for (const n of names) {
+    // Reuse the existing spelling if it only differs in capitals.
+    const known = store.people().find(p => p.name.toLowerCase() === n.toLowerCase());
+    const name = known ? known.name : n;
+    if (!editing.visit.with.some(w => w.toLowerCase() === name.toLowerCase())) editing.visit.with.push(name);
+  }
+  $('visit-with-input').value = '';
+  renderWith();
+}
+$('visit-with-add').addEventListener('click', addWithFromInput);
+$('visit-with-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addWithFromInput(); }
+});
+// Picking a suggestion from the list adds it straight away.
+$('visit-with-input').addEventListener('input', e => {
+  if ((!e.inputType || e.inputType === 'insertReplacementText') && e.target.value.trim()) addWithFromInput();
+});
+$('visit-with').addEventListener('click', e => {
+  const b = e.target.closest('button[data-i]');
+  if (!b) return;
+  editing.visit.with.splice(+b.dataset.i, 1);
+  renderWith();
+});
 
 function closeVisitEditor() {
   const back = editing?.back;
@@ -405,6 +450,7 @@ $('visit-save').addEventListener('click', () => {
   v.end = $('visit-end').value;
   if (v.start && v.end && v.end < v.start) [v.start, v.end] = [v.end, v.start];
   v.note = $('visit-note').value.trim();
+  if ($('visit-with-input').value.trim()) addWithFromInput();
   store.saveVisit(editing.place, v);
   toast(editing.isNew ? 'Visit saved' : 'Changes saved');
   closeVisitEditor();
@@ -419,6 +465,45 @@ $('visit-delete').addEventListener('click', () => {
 // Cancel goes back to the place without saving.
 $('visit-close').addEventListener('click', () => { if (editing?.back) setTimeout(editing.back, 0); });
 $('visit-backdrop').addEventListener('click', () => { if (editing?.back) setTimeout(editing.back, 0); });
+
+/* ---------------- Travel partners ---------------- */
+
+// Each person gets a steady colour from the same two-colour gradient.
+function personColor(name) {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return gradientAt(cssVar('--grad-a'), cssVar('--grad-b'), (h % 1000) / 1000, 0.08);
+}
+
+function renderPeople() {
+  const people = store.people();
+  const all = `<li><button class="person${personFilter ? '' : ' selected'}" data-name="">
+      <span class="avatar" style="background:linear-gradient(135deg in oklch, var(--grad-a), var(--grad-b))">★</span>
+      <span class="text"><span class="name">Everyone</span><span class="meta">All your places</span></span>
+    </button></li>`;
+  $('people-list-ui').innerHTML = people.length ? all + people.map(p => `<li><button class="person${p.name === personFilter ? ' selected' : ''}" data-name="${esc(p.name)}">
+      <span class="avatar" style="background:${personColor(p.name)}">${esc([...p.name][0].toUpperCase())}</span>
+      <span class="text"><span class="name">${esc(p.name)}</span><span class="meta">${p.places} ${p.places === 1 ? 'place' : 'places'} together</span></span>
+    </button></li>`).join('') : '';
+}
+
+function setPersonFilter(name) {
+  personFilter = name || null;
+  $('filter-banner').hidden = !personFilter;
+  $('filter-label').textContent = personFilter ? `With ${personFilter}` : '';
+  $('people-open').classList.toggle('active', Boolean(personFilter));
+  redrawMap();
+  renderStats();
+}
+
+$('people-open').addEventListener('click', () => { renderPeople(); openSheet('people'); });
+$('people-list-ui').addEventListener('click', e => {
+  const b = e.target.closest('.person');
+  if (!b) return;
+  setPersonFilter(b.dataset.name);
+  closeSheet('people');
+});
+$('filter-clear').addEventListener('click', () => setPersonFilter(null));
 
 /* ---------------- Photo viewer ---------------- */
 
@@ -709,6 +794,8 @@ document.addEventListener('keydown', e => {
 });
 
 store.subscribe(() => {
+  // Drop the filter if that person no longer appears on any visit.
+  if (personFilter && !store.people().some(p => p.name === personFilter)) setPersonFilter(null);
   redrawMap();
   renderStats();
   if (!$('country-sheet').hidden) renderCountrySheet();

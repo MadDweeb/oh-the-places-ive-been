@@ -249,7 +249,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* ---------- Search pill on the map ---------- */
 .search-pill {
   position: absolute;
-  left: 12px; right: 12px; top: 12px;
+  left: 12px; right: 66px; top: 12px;
   z-index: 600;
   display: flex;
   align-items: center;
@@ -604,3 +604,84 @@ button { font: inherit; color: inherit; cursor: pointer; }
   text-align: center;
   font-size: .9rem;
 }
+
+/* ---------- Travel partners ---------- */
+.people-btn {
+  position: absolute;
+  right: 12px; top: 12px;
+  z-index: 600;
+  width: 46px; height: 46px;
+  display: grid; place-items: center;
+  border: 0; border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+  box-shadow: var(--shadow);
+}
+.people-btn.active {
+  color: #fff;
+  background: linear-gradient(135deg in oklch, var(--grad-a), var(--grad-b));
+}
+.filter-banner {
+  position: absolute;
+  left: 50%; top: 66px;
+  transform: translateX(-50%);
+  z-index: 600;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 4px 4px 14px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: .9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: var(--shadow);
+}
+.filter-banner button {
+  width: 30px; height: 30px;
+  border: 0; border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  opacity: .75;
+}
+.people-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+.people-list:empty::before { content: "Nobody yet. Add who you travelled with when you add or edit a visit."; color: var(--muted); font-size: .9rem; }
+.person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: var(--bg);
+  text-align: left;
+}
+.person.selected { border-color: var(--grad-a); }
+.avatar {
+  width: 38px; height: 38px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  font-weight: 800;
+}
+.person .text { flex: 1; min-width: 0; }
+.person .name { display: block; font-weight: 700; }
+.person .meta { display: block; color: var(--muted); font-size: .85rem; }
+.with-chips:empty { display: none; }
+.with-chips { margin-bottom: 8px; }
+.with-row { display: flex; gap: 8px; }
+.with-row input {
+  flex: 1; min-width: 0;
+  padding: 10px 12px;
+  border: 2px solid var(--track);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.with-row input:focus { outline: none; border-color: var(--grad-a); }
+.with-row .secondary-btn { width: auto; margin: 0; padding: 0 18px; min-height: 0; }
+.visit-card .with { display: block; margin-top: 2px; color: var(--muted); font-size: .85rem; font-weight: 600; }

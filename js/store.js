@@ -4,7 +4,7 @@
 //   version: 1,
 //   countries: { [code]: { addedAt } },
 //   cities:    { [key]:  { name, country, lat, lon, addedAt } },
-//   visits:    { [placeKey]: [{ id, start, end, note, photos: [photoId] }] }
+//   visits:    { [placeKey]: [{ id, start, end, note, photos: [photoId], with: [name] }] }
 // }
 // placeKey is "country:JP" or "city:<city key>". Photo files live in IndexedDB (photos.js).
 
@@ -101,7 +101,7 @@ export const store = {
   saveVisit(place, visit) {
     const list = data.visits[place] || (data.visits[place] = []);
     const i = list.findIndex(v => v.id === visit.id);
-    const clean = { id: visit.id, start: visit.start || '', end: visit.end || '', note: visit.note || '', photos: visit.photos || [] };
+    const clean = { id: visit.id, start: visit.start || '', end: visit.end || '', note: visit.note || '', photos: visit.photos || [], with: visit.with || [] };
     if (i >= 0) list[i] = clean; else list.push(clean);
     // Saving a visit to a country marks it visited.
     if (place.startsWith('country:')) {
@@ -114,6 +114,49 @@ export const store = {
   deleteVisit(place, id) {
     data.visits[place] = (data.visits[place] || []).filter(v => v.id !== id);
     if (!data.visits[place].length) delete data.visits[place];
+    write();
+  },
+
+  /* ----- Travel partners ----- */
+
+  /** Everyone you've tagged on a visit, with how many places you've been to together. */
+  people() {
+    const places = new Map(); // name -> Set of place keys
+    for (const [place, visits] of Object.entries(data.visits)) {
+      for (const v of visits) for (const name of v.with || []) {
+        if (!places.has(name)) places.set(name, new Set());
+        places.get(name).add(place);
+      }
+    }
+    return [...places].map(([name, set]) => ({ name, places: set.size }))
+      .sort((a, b) => b.places - a.places || a.name.localeCompare(b.name));
+  },
+
+  /** Did you visit this place (country:XX or city:key) with this person? */
+  visitedWith(place, name) {
+    return (data.visits[place] || []).some(v => (v.with || []).includes(name));
+  },
+
+  /** Country codes and city keys you've visited with this person. A city counts for its country too. */
+  placesWith(name) {
+    const countries = new Set(), cities = new Set();
+    for (const [place, visits] of Object.entries(data.visits)) {
+      if (!visits.some(v => (v.with || []).includes(name))) continue;
+      if (place.startsWith('country:')) countries.add(place.slice(8));
+      else {
+        const key = place.slice(5);
+        const c = data.cities[key];
+        if (c) { cities.add(key); countries.add(c.country); }
+      }
+    }
+    return { countries, cities };
+  },
+
+  renamePerson(from, to) {
+    for (const visits of Object.values(data.visits)) for (const v of visits) {
+      if (!v.with || !v.with.includes(from)) continue;
+      v.with = [...new Set(v.with.map(n => (n === from ? to : n)))];
+    }
     write();
   },
 
