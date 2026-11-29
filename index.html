@@ -39,8 +39,28 @@
 
   <main class="map-wrap">
     <div id="map" aria-label="World map"></div>
-    <p class="map-hint" id="map-hint">Tap a country to mark it as visited</p>
+    <button class="search-pill" id="search-open" aria-label="Search countries and cities">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5Zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14Z"/></svg>
+      <span>Search countries or cities</span>
+    </button>
+    <p class="map-hint" id="map-hint">Or tap a country on the map</p>
   </main>
+
+  <!-- Search panel -->
+  <section class="search-panel" id="search-panel" role="dialog" aria-modal="true" aria-label="Search places" hidden>
+    <div class="search-bar">
+      <button class="icon-btn" id="search-back" aria-label="Back">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2Z"/></svg>
+      </button>
+      <input id="search-input" type="search" placeholder="Search countries or cities" autocomplete="off" enterkeyhint="search">
+    </div>
+    <div class="search-filter" id="search-filter" hidden>
+      <span id="search-filter-label"></span>
+      <button id="search-filter-clear" aria-label="Search everywhere">✕</button>
+    </div>
+    <ul class="results" id="search-results"></ul>
+    <div class="search-foot" id="search-foot"></div>
+  </section>
 
   <!-- Country sheet -->
   <div class="sheet-backdrop" id="country-backdrop" hidden></div>
@@ -54,19 +74,64 @@
       </div>
     </div>
     <button class="primary-btn" id="country-toggle">Mark as visited</button>
+    <div class="city-section">
+      <h3>Cities</h3>
+      <ul class="chips" id="country-cities"></ul>
+      <button class="secondary-btn" id="country-add-city">+ Add a city</button>
+    </div>
     <button class="ghost-btn" id="country-close">Close</button>
   </section>
+
+  <!-- City sheet -->
+  <div class="sheet-backdrop" id="city-backdrop" hidden></div>
+  <section class="sheet" id="city-sheet" role="dialog" aria-modal="true" aria-labelledby="city-name" hidden>
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="country-head">
+      <span class="flag" id="city-flag" aria-hidden="true"></span>
+      <div>
+        <h2 id="city-name">City</h2>
+        <p class="sub" id="city-sub"></p>
+      </div>
+    </div>
+    <button class="secondary-btn" id="city-country">See country</button>
+    <button class="danger-btn" id="city-remove">Remove city</button>
+    <button class="ghost-btn" id="city-close">Close</button>
+  </section>
+
+  <!-- Import sheet -->
+  <div class="sheet-backdrop" id="import-backdrop" hidden></div>
+  <section class="sheet sheet-tall" id="import-sheet" role="dialog" aria-modal="true" aria-labelledby="import-title" hidden>
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <h2 id="import-title">Import a list</h2>
+    <p class="sub">One place per line. A country, a city, or both, like "Kyoto, Japan". You can also pick a .csv or .txt file.</p>
+    <div id="import-step-edit">
+      <textarea id="import-text" rows="7" placeholder="Japan&#10;Kyoto, Japan&#10;Paris&#10;Lisbon, Portugal"></textarea>
+      <label class="secondary-btn file-btn">Choose a file<input type="file" id="import-file" accept=".csv,.txt,.tsv,text/csv,text/plain" hidden></label>
+      <button class="primary-btn" id="import-check">Check list</button>
+    </div>
+    <div id="import-step-review" hidden>
+      <ul class="import-list" id="import-review"></ul>
+      <button class="primary-btn" id="import-add">Add places</button>
+      <button class="secondary-btn" id="import-edit">Edit list</button>
+    </div>
+    <button class="ghost-btn" id="import-close">Cancel</button>
+  </section>
+
+  <div class="toast" id="toast" role="status" hidden><span id="toast-text"></span><button id="toast-undo">Undo</button></div>
 
   <!-- Settings sheet -->
   <div class="sheet-backdrop" id="settings-backdrop" hidden></div>
   <section class="sheet" id="settings-sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
     <div class="sheet-handle" aria-hidden="true"></div>
-    <h2 id="settings-title">Appearance</h2>
+    <h2 id="settings-title">Settings</h2>
+    <h3>Appearance</h3>
     <div class="segmented" role="radiogroup" aria-label="Theme">
       <button role="radio" data-theme-choice="light">Light</button>
       <button role="radio" data-theme-choice="dark">Dark</button>
       <button role="radio" data-theme-choice="system">Match phone</button>
     </div>
+    <h3>Your places</h3>
+    <button class="secondary-btn" id="import-open">Import a list</button>
     <button class="ghost-btn" id="settings-close">Done</button>
   </section>
 

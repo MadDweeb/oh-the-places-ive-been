@@ -11,6 +11,8 @@ A personal travel map for your phone. Countries you've visited light up on a wor
 ## How it works
 
 - Plain HTML, CSS and JavaScript with no build step. The map uses [Leaflet](https://leafletjs.com/) and country borders from [Natural Earth](https://www.naturalearthdata.com/) (public domain).
+- **Adding places:** tap a country on the map, use the search bar (countries and about 56,000 cities, offline), or import a list from Settings. "Search online" looks up smaller towns through OpenStreetMap, and only runs when you tap it.
+- Cities show as dots in a darker shade of their country's colour. Adding a city also marks its country.
 - The counter counts the 193 UN member states plus Vatican City and Palestine. Territories such as Hong Kong or Greenland can still be marked but don't add to the total.
 - Visited countries are coloured along a two-colour gradient (ocean blue to sunset coral) by longitude. Change `--grad-a` and `--grad-b` in `css/app.css` to try other colours.
 - Every push to `main` publishes the site with GitHub Pages (`.github/workflows/pages.yml`). When you change any app file, bump `VERSION` in `sw.js` so installed copies update.
@@ -23,6 +25,8 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000.
 
-## Rebuilding the country borders
+## Data files
 
-`data/countries.topo.json` is generated from Natural Earth's 1:50m countries with `scripts/build-countries.sh`.
+- `data/countries.topo.json`: Natural Earth 1:50m countries, built with `scripts/build-countries.sh`.
+- `data/cities.tsv`: places with 5,000+ people from [GeoNames](https://www.geonames.org/) (CC BY 4.0), built with `scripts/build-cities.mjs`.
+- `data/country-names.json`: other names for each country (Natural Earth names plus hand-added ones like "USA" and "UK") used by search and import. Edit it by hand to add more.
