@@ -206,10 +206,72 @@ function drawCities() {
 }
 map.on('zoomend', () => drawCities());
 
+/* ----- Selected country outline ----- */
+
+// Drawn in its own pane above the countries and city shapes (below the pins),
+// and never takes taps, so tapping a neighbour still selects the neighbour.
+map.createPane('highlight').style.zIndex = 450;
+map.getPane('highlight').style.pointerEvents = 'none';
+const highlightRenderer = L.svg({ pane: 'highlight', padding: 0.5 });
+const highlightLayer = L.layerGroup().addTo(map);
+let highlightedCode = null;
+
+function highlightCountry(code) {
+  highlightedCode = code;
+  highlightLayer.clearLayers();
+  const lyr = code && featuresByCode.get(code);
+  if (!lyr) return;
+  const geometry = lyr.feature.geometry;
+  const base = { renderer: highlightRenderer, pane: 'highlight', fill: false, interactive: false, lineJoin: 'round', lineCap: 'round' };
+  // A soft halo under a crisp line keeps the border readable on any fill colour.
+  L.geoJSON(geometry, { ...base, style: { color: cssVar('--surface'), weight: 6, opacity: 0.85 } }).addTo(highlightLayer);
+  L.geoJSON(geometry, { ...base, style: { color: cssVar('--text'), weight: 2.4, opacity: 1 } }).addTo(highlightLayer);
+}
+
+// Bounds of a country's biggest piece, so France means mainland France rather
+// than a box stretching to French Guiana, and the US isn't stretched across the
+// date line by the Aleutians.
+function mainBounds(geometry) {
+  const polys = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.type === 'MultiPolygon' ? geometry.coordinates : [];
+  let best = null, bestArea = -1;
+  for (const p of polys) {
+    const r = p[0];
+    let a = 0;
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] + r[i][0]) * (r[j][1] - r[i][1]);
+    if (Math.abs(a) > bestArea) { bestArea = Math.abs(a); best = r; }
+  }
+  return best ? L.latLngBounds(best.map(([x, y]) => [y, x])) : null;
+}
+
+// The country sheet covers the lower part of the map, so move the map (only if
+// needed) to show the selected country in the strip that's still visible.
+function showCountryAboveSheet(code) {
+  const lyr = featuresByCode.get(code);
+  const bounds = lyr && mainBounds(lyr.feature.geometry);
+  if (!bounds) return;
+  const mapRect = map.getContainer().getBoundingClientRect();
+  const sheet = $('country-sheet');
+  const sheetTop = window.innerHeight - sheet.offsetHeight; // offsetHeight ignores the slide-up animation
+  const bar = $('search-open').getBoundingClientRect();
+  const top = Math.max(8, bar.bottom - mapRect.top + 8);
+  const bottom = Math.max(8, mapRect.bottom - sheetTop + 12);
+  if (mapRect.height - top - bottom < 100) return; // not enough room to be useful
+  const nw = map.latLngToContainerPoint(bounds.getNorthWest());
+  const se = map.latLngToContainerPoint(bounds.getSouthEast());
+  const fits = nw.x >= 0 && se.x <= mapRect.width && nw.y >= top && se.y <= mapRect.height - bottom;
+  if (fits) return;
+  map.fitBounds(bounds, {
+    paddingTopLeft: [16, top],
+    paddingBottomRight: [16, bottom],
+    maxZoom: Math.max(map.getZoom(), 5), // don't dive in on small countries
+  });
+}
+
 function redrawMap() {
   withPerson = personFilter ? store.placesWith(personFilter) : null;
   if (countryLayer) countryLayer.setStyle(styleFor);
   drawCities();
+  if (highlightedCode) highlightCountry(highlightedCode); // theme colours may have changed
 }
 
 fetch('data/countries.topo.json')
@@ -284,6 +346,7 @@ function openSheet(name) {
 function closeSheet(name) {
   $(name + '-backdrop').hidden = true;
   $(name + '-sheet').hidden = true;
+  if (name === 'country' && highlightedCode) highlightCountry(null);
 }
 SHEETS.forEach(n => {
   $(n + '-backdrop').addEventListener('click', () => closeSheet(n));
@@ -326,6 +389,8 @@ function openCountry(code) {
   currentCountry = code;
   renderCountrySheet();
   openSheet('country');
+  highlightCountry(code);
+  showCountryAboveSheet(code);
 }
 
 $('country-toggle').addEventListener('click', () => {
