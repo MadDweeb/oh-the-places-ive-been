@@ -13,6 +13,8 @@ A personal travel map for your phone. Countries you've visited light up on a wor
 - Plain HTML, CSS and JavaScript with no build step. The map uses [Leaflet](https://leafletjs.com/) and country borders from [Natural Earth](https://www.naturalearthdata.com/) (public domain).
 - **Adding places:** tap a country on the map, use the search bar (countries and about 56,000 cities, offline), or import a list from Settings. "Search online" looks up smaller towns through OpenStreetMap, and only runs when you tap it.
 - Cities show as dots in a darker shade of their country's colour. Adding a city also marks its country.
+- **Visits:** each country or city can have visits with dates, notes and photos. Photos are shrunk (longest side 1600px) and kept in the phone's IndexedDB; everything else is in localStorage.
+- **Backup:** Settings → Save a backup writes one `.json` file with your places, visits and photos (via the share sheet, so it can go straight to Google Drive). Restore from a backup replaces what's on the phone.
 - The counter counts the 193 UN member states plus Vatican City and Palestine. Territories such as Hong Kong or Greenland can still be marked but don't add to the total.
 - Visited countries are coloured along a two-colour gradient (ocean blue to sunset coral) by longitude. Change `--grad-a` and `--grad-b` in `css/app.css` to try other colours.
 - Every push to `main` publishes the site with GitHub Pages (`.github/workflows/pages.yml`). When you change any app file, bump `VERSION` in `sw.js` so installed copies update.
