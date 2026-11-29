@@ -264,7 +264,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* ---------- Search pill on the map ---------- */
 .search-pill {
   position: absolute;
-  left: 12px; right: 66px; top: 12px;
+  left: 12px; right: 120px; top: 12px;
   z-index: 600;
   display: flex;
   align-items: center;
@@ -630,6 +630,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   box-shadow: var(--shadow);
 }
 .zoom-out-btn { top: 68px; }
+.list-btn { right: 66px; }
 .people-btn.active {
   color: #fff;
   background: linear-gradient(135deg in oklch, var(--grad-a), var(--grad-b));
@@ -794,3 +795,55 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* ---------- List of your places ---------- */
+.list-sort { grid-template-columns: 1fr 1fr; margin-top: 14px; }
+.place-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.place-list:empty::before { content: "No places yet. Tap a country on the map to add it."; color: var(--muted); font-size: .9rem; }
+.place-group {
+  border-radius: 16px;
+  background: var(--bg);
+  border-left: 4px solid var(--chip, var(--grad-a));
+  overflow: hidden;
+}
+.place-head {
+  display: flex; align-items: center; gap: 12px;
+  width: 100%;
+  padding: 12px 12px 12px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+.place-head .flag { font-size: 1.8rem; }
+.place-head .text { flex: 1; min-width: 0; }
+.place-head .name { display: block; font-weight: 700; font-size: 1.02rem; }
+.place-head .meta { display: block; color: var(--muted); font-size: .85rem; }
+.place-head svg { color: var(--muted); flex: none; }
+.place-visits { list-style: none; margin: 0; padding: 0 12px 4px 12px; }
+.place-visit {
+  display: block;
+  width: 100%;
+  padding: 10px 0 10px 12px;
+  border: 0;
+  border-top: 1px solid var(--track);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+.place-visit .line { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.place-visit .when { font-weight: 600; font-size: .92rem; }
+.place-visit .where {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--chip, var(--grad-a)) 20%, transparent);
+  font-size: .8rem; font-weight: 600;
+}
+.place-visit .with, .place-visit .photos { display: block; margin-top: 2px; color: var(--muted); font-size: .85rem; }
+.place-visit .note {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 2px;
+  font-size: .88rem;
+}
+.place-cities { margin: 0; padding: 0 12px 12px 28px; color: var(--muted); font-size: .85rem; }
