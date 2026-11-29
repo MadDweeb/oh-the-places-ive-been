@@ -525,13 +525,21 @@ function fillPhotos(el, kind = 'thumb') {
   });
 }
 
-let editing = null; // { place, visit, isNew, back }
+// place: where the visit is saved now; target: where it will be saved (the
+// "Where" picker can move it between the country and its cities); newCity: a
+// city picked in the editor that isn't saved yet (added only on Save).
+let editing = null; // { place, target, country, newCity, visit, isNew, back }
+
+const countryOfPlace = place => (place.startsWith('country:') ? place.slice(8) : store.data.cities[place.slice(5)]?.country);
 
 function openVisitEditor(place, id, { back } = {}) {
   const existing = id ? store.visitsFor(place).find(v => v.id === id) : null;
   const today = new Date().toISOString().slice(0, 10);
   editing = {
     place,
+    target: place,
+    country: countryOfPlace(place),
+    newCity: null,
     isNew: !existing,
     back,
     visit: existing
@@ -540,7 +548,10 @@ function openVisitEditor(place, id, { back } = {}) {
   };
   editing.visit.with = [...(editing.visit.with || [])];
   $('visit-title').textContent = existing ? 'Edit visit' : 'New visit';
-  $('visit-place').textContent = placeLabel(place);
+  $('visit-where-search').hidden = true;
+  $('visit-where-input').value = '';
+  $('visit-where-results').innerHTML = '';
+  renderWhere();
   $('visit-start').value = editing.visit.start;
   $('visit-end').value = editing.visit.end;
   $('visit-note').value = editing.visit.note;
@@ -551,6 +562,73 @@ function openVisitEditor(place, id, { back } = {}) {
   renderVisitPhotos();
   openSheet('visit');
 }
+
+function targetLabel() {
+  const t = editing.target;
+  if (editing.newCity && t === cityPlace(cityKey(editing.newCity))) return `${editing.newCity.name}, ${countryName(editing.country)}`;
+  return placeLabel(t);
+}
+
+function renderWhere() {
+  const code = editing.country;
+  $('visit-place').textContent = `${flagFor(code)} ${targetLabel()}`;
+  const options = [{ place: countryPlace(code), label: `All of ${countryName(code)}` }];
+  for (const c of store.citiesIn(code)) options.push({ place: cityPlace(c.key), label: c.name });
+  if (editing.newCity) {
+    const p = cityPlace(cityKey(editing.newCity));
+    if (!options.some(o => o.place === p)) options.push({ place: p, label: editing.newCity.name });
+  }
+  const list = $('visit-where');
+  list.style.setProperty('--chip', cityColor(code));
+  list.innerHTML = options.map(o =>
+    `<li><button type="button" class="${o.place === editing.target ? 'selected' : ''}" data-place="${esc(o.place)}" aria-pressed="${o.place === editing.target}">${esc(o.label)}</button></li>`
+  ).join('') + '<li><button type="button" class="other" id="visit-where-other">+ Another city</button></li>';
+}
+
+$('visit-where').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b || !editing) return;
+  if (b.id === 'visit-where-other') {
+    const box = $('visit-where-search');
+    box.hidden = !box.hidden;
+    $('visit-where-results').innerHTML = '';
+    if (!box.hidden) {
+      $('visit-where-input').placeholder = `Search a city in ${countryName(editing.country)}`;
+      $('visit-where-input').value = '';
+      $('visit-where-input').focus();
+      loadCities().catch(() => {});
+    }
+    return;
+  }
+  editing.target = b.dataset.place;
+  renderWhere();
+});
+
+let whereResults = [];
+async function runWhereSearch() {
+  const q = $('visit-where-input').value.trim();
+  const out = $('visit-where-results');
+  if (!q || !editing) { out.innerHTML = ''; return; }
+  try { await loadCities(); } catch (e) { out.innerHTML = `<li class="none">Couldn't load the cities list.</li>`; return; }
+  if (q !== $('visit-where-input').value.trim() || !editing) return; // typed on meanwhile
+  whereResults = searchLocal(q, { country: editing.country, limit: 6 }).filter(r => r.type === 'city');
+  out.innerHTML = whereResults.length
+    ? whereResults.map((r, i) => `<li><button type="button" data-i="${i}">${esc(r.name)}</button></li>`).join('')
+    : `<li class="none">No cities found in ${esc(countryName(editing.country))}.</li>`;
+}
+$('visit-where-input').addEventListener('input', runWhereSearch);
+$('visit-where-results').addEventListener('click', e => {
+  const b = e.target.closest('button[data-i]');
+  if (!b || !editing) return;
+  const r = whereResults[+b.dataset.i];
+  const key = cityKey(r);
+  if (!store.data.cities[key]) editing.newCity = { name: r.name, country: r.country, lat: r.lat, lon: r.lon };
+  editing.target = cityPlace(key);
+  $('visit-where-search').hidden = true;
+  $('visit-where-input').value = '';
+  $('visit-where-results').innerHTML = '';
+  renderWhere();
+});
 
 function renderVisitPhotos(pending = 0) {
   const grid = $('visit-photos');
@@ -637,8 +715,13 @@ $('visit-save').addEventListener('click', () => {
   if (v.start && v.end && v.end < v.start) [v.start, v.end] = [v.end, v.start];
   v.note = $('visit-note').value.trim();
   if ($('visit-with-input').value.trim()) addWithFromInput();
-  store.saveVisit(editing.place, v);
-  toast(editing.isNew ? 'Visit saved' : 'Changes saved');
+  const { target, newCity } = editing;
+  if (newCity && target === cityPlace(cityKey(newCity))) store.addCity(newCity);
+  const moved = !editing.isNew && target !== editing.place;
+  if (moved) store.deleteVisit(editing.place, v.id);
+  store.saveVisit(target, v);
+  const where = target.startsWith('city:') ? ` to ${store.data.cities[target.slice(5)]?.name}` : '';
+  toast(editing.isNew ? `Visit saved${where}` : moved ? `Visit moved${where || ` to all of ${countryName(editing.country)}`}` : 'Changes saved');
   closeVisitEditor();
 });
 $('visit-delete').addEventListener('click', () => {
