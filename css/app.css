@@ -687,6 +687,39 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .with-row input:focus { outline: none; border-color: var(--grad-a); }
 .with-row .secondary-btn { width: auto; margin: 0; padding: 0 18px; min-height: 0; }
+/* Where: the whole country or one of its cities */
+.where-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; }
+.where-chips button {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--chip, var(--grad-a));
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 600;
+}
+.where-chips button.selected {
+  background: var(--chip, var(--grad-a));
+  color: #fff;
+}
+.where-chips button.other { border-style: dashed; border-color: var(--track); color: var(--muted); }
+.where-search { margin-top: 10px; }
+.where-results { list-style: none; margin: 6px 0 0; padding: 0; }
+.where-results:empty { display: none; }
+.where-results button {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--track);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.where-results .meta { color: var(--muted); font-size: .85rem; }
+.where-results .none { padding: 10px 12px; color: var(--muted); font-size: .9rem; }
 .visit-card .with { display: block; margin-top: 2px; color: var(--muted); font-size: .85rem; font-weight: 600; }
 
 /* ---------- Ball pins and home ---------- */
